@@ -1,78 +1,129 @@
 # Kallubi Wallet (Android)
 
-**v1.0.4** — Downloads and SHA-256 checksums: [kallubi-bsv-explorer.de](https://kallubi-bsv-explorer.de)
+**Version 1.0.5** · Non-custodial Bitcoin SV (BSV) SPV wallet for Windows, Linux, macOS, and Android.
 
-Non-custodial **Android** wallet for Bitcoin SV (BSV), built with Expo / React Native (TypeScript). Same feature set and the same wallet rules as the desktop wallet.
+[Deutsch](README.de.md)
 
-Project under the Kallubi name. Not affiliated with the BSV Association. Unofficial client.
+---
 
-## Disclaimer (liability notice)
+## Overview
 
-This software is provided **"AS IS", without warranty of any kind**, express or implied (see sections 7 and 8 of the [Apache License 2.0](LICENSE)). It is not financial, legal or investment advice. The authors are not liable for any loss or damage arising from its use, including loss of funds. You are responsible for your seed, password and backups. Start with a small amount.
+Kallubi Wallet is a free, open-source, non-custodial SPV wallet for Bitcoin SV. Your private keys and 12-word recovery phrase stay exclusively on your device, encrypted locally. The wallet connects to Kallubi's own Bitcoin SV full node and address indexer for balance, UTXO, and transaction history data, with automatic silent fallback if the primary index does not respond or returns incomplete data.
 
-The app shows the liability notice in German and English at first start (it must be accepted) and keeps it under **More → Legal**. The same text is in [`DISCLAIMER-download-page.md`](DISCLAIMER-download-page.md).
+- **Website & Downloads:** [https://kallubi-bsv-explorer.de/?tool=wallet](https://kallubi-bsv-explorer.de/?tool=wallet)
+- **Explorer:** [https://kallubi-bsv-explorer.de](https://kallubi-bsv-explorer.de)
+- **License:** Apache License 2.0
 
-## What it does
+---
 
-- BIP39 12-word seed, optional extra word (passphrase), or WIF import
-- Kallubi derivation or BIP44 (including Electrum / Centi-style scan)
-- Mainnet and testnet
-- Send, receive, QR codes, history, address book, PIN and biometric unlock
-- Encrypted backups (import and export)
-- Buying BSV through a third-party exchange (reached through a Kallubi proxy; the app only sends your receiving address and order details, never keys). The proxy source is in `worker/`. Selling is not part of 1.0.4.
-- Offline signing support
-- German / English UI
+## Key Features
 
-## Where to look first
+- **Non-custodial.** Keys and recovery phrase never leave your device. All data is encrypted locally.
+- **Own address index first.** On mainnet, balance, UTXOs/coins, and history load from the Kallubi full node and address indexer first. If the index is slow, unresponsive, or returns incomplete data, the wallet switches automatically to a fallback — no user action required.
+- **Multi-platform.** Native builds for Windows x64 (installer & portable), Linux x64 (AppImage & .deb), macOS (Apple Silicon arm64 & Intel x64), and Android (arm64 APK).
+- **Transaction links.** Clicking a transaction opens it in Kallubi Explorer on both desktop and Android (mainnet).
+- **Bilingual UI.** Full German and English interface.
 
-1. Seed and key storage: `src/services/wallet.ts`, `crypto.ts`, `nativeKdf.ts`, `storage.ts`, `walletRecord.ts`, `secretLike.ts`, `passphrase.ts`
-2. Building and signing transactions, fees, dust, change: `send.ts`, `fee.ts`, `feePlan.ts`, `hdChange.ts`, `changeStore.ts`, `offline/`, `src/features/offline/`
-3. Sending and broadcasting: `chain.ts`, `node.ts`, `httpSafe.ts`, `network.ts` (all in `src/services/`)
-4. PIN, lockout, screen protection: `pin.ts`, `pinCore.ts`, `unlockThrottle.ts`, `bio.ts`, `src/context/WalletContext.tsx`, `plugins/with-flag-secure.js`, `plugins/with-touch-guard.js`
-5. Buying flow and proxy: `swap*.ts` in `src/services/`, `src/features/swap/`, `worker/`
-6. Signed in-app updates: `src/services/update.ts`, `src/features/update/`
+---
 
-## Security model
+## Offline Signing Support
 
-See [SECURITY.md](SECURITY.md). Keys never leave the device. There has been no paid security review. Read the code and build it yourself if you need that bar.
+Kallubi Wallet includes preparation for an air-gapped offline signing workflow via QR codes. The companion **Kallubi Offline Signer** (PC & Android) is a separate module currently undergoing dedicated offline testing and will be released separately at a later date:
 
-## Build and run
+1. **Prepare** an unsigned mainnet payment in Kallubi Wallet.
+2. **Transfer** the unsigned request to an air-gapped offline device via QR code.
+3. **Sign** the transaction on the offline device using Kallubi Offline Signer.
+4. **Verify** the signed transaction against the original request.
+5. **Broadcast** the signed transaction from Kallubi Wallet.
 
-Needs Node.js 20+ and npm. An Android build also needs a JDK 17 and the Android SDK.
+**Stricter offline checks:** Offline requests containing dust (payment or change output below 55 sats) or missing a change output are refused before signing. Clear error messages are provided in both German and English.
+
+---
+
+## Platforms & Downloads
+
+All official release artifacts for version 1.0.5:
+
+| Platform | File |
+|---|---|
+| Windows x64 (installer) | `windows/Kallubi-BSV-Wallet-1.0.5-win-x64-setup.exe` |
+| Windows x64 (portable) | `windows/Kallubi-BSV-Wallet-1.0.5-win-x64-portable.exe` |
+| Linux x64 (AppImage) | `linux/Kallubi-BSV-Wallet-1.0.5-linux-x64.AppImage` |
+| Linux amd64 (.deb) | `linux/Kallubi-BSV-Wallet-1.0.5-linux-amd64.deb` |
+| macOS Apple Silicon (M1+) | `macos/Kallubi-BSV-Wallet-1.0.5-mac-arm64.zip` |
+| macOS Intel | `macos/Kallubi-BSV-Wallet-1.0.5-mac-x64.zip` |
+| Android arm64 | `android/Kallubi-BSV-Wallet-1.0.5-android-arm64.apk` |
+| macOS first-start guide | `macos/MACOS-OEFFNEN.txt` |
+| Checksums | `SHA256SUMS.txt` |
+
+Download from: [https://kallubi-bsv-explorer.de/?tool=wallet](https://kallubi-bsv-explorer.de/?tool=wallet)
+
+---
+
+## Verifying SHA-256 Checksums
+
+Always verify your download against the `SHA256SUMS.txt` published alongside the official release.
+
+**Linux:**
 
 ```bash
-git clone https://github.com/Kallubi/kallubi-wallet-android.git
-cd kallubi-wallet-android
-npm ci
-npx expo start                 # development
+sha256sum -c SHA256SUMS.txt
 ```
 
-Release APK (arm64):
+**macOS:**
 
 ```bash
-CI=1 npx expo prebuild --platform android --clean --no-install
-cd android && ./gradlew assembleRelease -PreactNativeArchitectures=arm64-v8a
+shasum -a 256 <file>
 ```
 
-Build-time switches (no secrets): `EXPO_PUBLIC_KALLUBI_SWAP=1` and `EXPO_PUBLIC_KALLUBI_SWAP_URL=<proxy base URL>` enable the buying tab. Signing uses a keystore that is **not** part of this repository; point `KALLUBI_KEYSTORE_PROPERTIES` to your own properties file (see `plugins/with-release-config.js`). The generated `android/` folder is git-ignored.
+**Windows (PowerShell):**
 
-## Running tests
-
-The tests run offline with throwaway keys and the public BIP39 test vector (`abandon … about`). They never touch real funds.
-
-```bash
-npm ci
-npm test                 # unit tests
-npx tsc --noEmit -p .    # type check
-npm run security-check   # domain allow-list, manifest and source checks
+```powershell
+Get-FileHash <file> -Algorithm SHA256
 ```
 
-## Report a vulnerability
+---
 
-Please report security problems **privately**. See [SECURITY.md](SECURITY.md). Never send a real seed, key or funded wallet.
+## Updating
+
+### Desktop
+
+Installed wallets display the new version under **About → Kallubi**. Download the new file and verify the SHA-256 checksum before installing.
+
+### Android
+
+Install the new APK over the existing Kallubi Wallet. The APK is signed with the same key, so your wallet and settings are preserved.
+
+---
+
+## macOS First Start
+
+The macOS build is ad-hoc signed but **not notarized by Apple**. To open it for the first time:
+
+1. Right-click (or Control-click) the app.
+2. Select **Open** from the context menu.
+3. Confirm the dialog.
+
+For detailed instructions in German and English, see the included `MACOS-OEFFNEN.txt` file.
+
+---
+
+## Security & Responsible Disclosure
+
+If you discover a security vulnerability, please report it responsibly.
+
+- **Email:** [Kallubi@proton.me](mailto:Kallubi@proton.me)
+- **Security policy:** [SECURITY.md](SECURITY.md)
+- **Security contact file:** [https://kallubi-bsv-explorer.de/.well-known/security.txt](https://kallubi-bsv-explorer.de/.well-known/security.txt)
+
+Preferred languages: German, English.
+
+---
 
 ## License
 
-Apache License 2.0 — see `LICENSE` and `NOTICE`.
+Kallubi Wallet is released under the **Apache License 2.0**.
 
-The name “Kallubi” and the logos are not licensed under Apache-2.0. The `@bsv/sdk` package is under the Open BSV License (not Apache-2.0); see `NOTICE`.
+This software is provided **"as is"**, without warranty of any kind, either express or implied. See the [LICENSE](LICENSE) file for the full license text.
+
+This software is **not** financial, legal, or investment advice. Use at your own risk.
