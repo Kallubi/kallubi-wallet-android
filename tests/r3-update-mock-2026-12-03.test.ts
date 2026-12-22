@@ -1,4 +1,4 @@
-/** R3 Ersatz-Test (Owner 3.12.): Update-Prüfung gegen einen LOKALEN Mock-Server (127.0.0.1) – echtes HTTP.
+/** R3 Ersatz-Test (Karl 3.12.): Update-Prüfung gegen einen LOKALEN Mock-Server (127.0.0.1) – echtes HTTP.
  *  Benutzt den echten Code: getBytes() wird aus updateRuntime.ts gelesen und übersetzt, checkForUpdate() aus services/update.
  *  Fälle: gültiges latest.json (neuer/gleich), 404, falsche Signatur, Zeitüberschreitung, 500, zu groß, Weiterleitung. Wegwerf-Testschlüssel. */
 import { test } from 'node:test';

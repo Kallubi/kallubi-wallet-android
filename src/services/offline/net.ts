@@ -8,7 +8,7 @@ import type { Net } from '../network';
 import { offlineMainnetEnabled } from '@/config/features';
 
 export function offlineNetworkAllowed(net: Net): boolean {
-  // R3: Mainnet nur, wenn Protokoll UND App-Schalter (Standard AUS, bis KB-54 bestanden) freigeben
+  // R3: Mainnet nur, wenn Protokoll UND App-Schalter (ab 1.0.5 Standard AN) freigeben
   return net === 'test' || (net === 'main' && MAINNET_ENABLED === true && offlineMainnetEnabled());
 }
 

@@ -1,3 +1,4 @@
+import { decSep, groupInt } from '../i18n/locale';
 /**
  * r4 – Fiat-Anzeige (EUR/USD) neben BSV-Beträgen. Nur Anzeige, nie Grundlage für Beträge beim Senden.
  * Kursquelle (gleiche Regeln wie Desktop wallet-price.cjs):
@@ -60,17 +61,47 @@ export function combinePrices(cg: Prices | null, woc: Prices | null): Prices | n
   return null;
 }
 
+/**
+ * 1.0.5 Kurs-Fix: Zeitlimit, das einen blockierten JS-Thread nicht als Netz-Zeitüberschreitung wertet.
+ * Läuft der Zeitgeber deutlich zu spät (JS war mit Rechnen beschäftigt, z. B. Adress-Ableitungen beim Laden),
+ * ist die Antwort oft schon da und wartet nur auf Verarbeitung. Dann einmal eine kurze Nachfrist geben statt abzubrechen.
+ * Rückgabe: Funktion zum Abbrechen des Zeitgebers.
+ */
+export function armTimeout(
+  onTimeout: () => void,
+  timeoutMs: number,
+  opts: { now?: () => number; set?: (fn: () => void, ms: number) => any; clear?: (h: any) => void; lateMs?: number; graceMs?: number } = {},
+): () => void {
+  const now = opts.now ?? Date.now;
+  const set = opts.set ?? ((fn: () => void, ms: number) => setTimeout(fn, ms));
+  const clear = opts.clear ?? ((h: any) => clearTimeout(h));
+  const lateMs = opts.lateMs ?? 1000;
+  const graceMs = opts.graceMs ?? 3000;
+  let graced = false;
+  let h: any = null;
+  const arm = (ms: number) => {
+    const due = now() + ms;
+    h = set(() => {
+      h = null;
+      if (!graced && now() - due > lateMs) { graced = true; arm(graceMs); return; }
+      onTimeout();
+    }, ms);
+  };
+  arm(timeoutMs);
+  return () => { if (h != null) clear(h); h = null; };
+}
+
 async function getJsonQuiet(url: string, timeoutMs = 10000): Promise<any | null> {
   try {
     const ctrl = new AbortController();
-    const tm = setTimeout(() => ctrl.abort(), timeoutMs);
+    const cancel = armTimeout(() => ctrl.abort(), timeoutMs);
     try {
       const r = await fetch(url, { signal: ctrl.signal, headers: { Accept: 'application/json' }, redirect: 'error' as any });
       assertNoRedirect(url, r); // RC2 (M5)
       if (!r.ok) return null;
       return await readJsonCapped(r, 64 * 1024); // RC2 (M5): Kurs-Antworten sind klein – höchstens 64 KB
     } finally {
-      clearTimeout(tm);
+      cancel();
     }
   } catch {
     return null;
@@ -84,24 +115,23 @@ export async function fetchPrices(): Promise<Prices | null> {
 }
 
 /** Fiat-Betrag als Text: DE „1.234,56 €“, EN „$1,234.56“. Kleine Beträge bekommen mehr Nachkommastellen. */
-export function formatFiat(amount: number, currency: Currency, lang: 'DE' | 'EN'): string {
+export function formatFiat(amount: number, currency: Currency, lang: string): string {
   if (!Number.isFinite(amount)) return '—';
   const abs = Math.abs(amount);
   const dec = abs > 0 && abs < 0.01 ? 4 : 2;
   const fixed = abs.toFixed(dec);
   const [int, frac] = fixed.split('.');
-  const sep = lang === 'DE' ? '.' : ',';
-  const dsep = lang === 'DE' ? ',' : '.';
-  const grouped = int.replace(/\B(?=(\d{3})+(?!\d))/g, sep);
+  const dsep = decSep(lang);
+  const grouped = groupInt(int, lang);
   const body = grouped + dsep + frac;
   const sign = amount < 0 ? '−' : '';
   const less = abs > 0 && abs < 0.0001 ? (lang === 'DE' ? '< ' : '< ') : '';
-  const shown = abs > 0 && abs < 0.0001 ? (lang === 'DE' ? '0,0001' : '0.0001') : body;
+  const shown = abs > 0 && abs < 0.0001 ? '0' + dsep + '0001' : body;
   return currency === 'EUR' ? `${sign}${less}${shown} €` : `${sign}${less}$${shown}`;
 }
 
 /** sats → Fiat-Text; ohne Kurs: null (Aufrufer zeigt nichts oder „Kurs unbekannt“). */
-export function satsToFiatText(sats: number, prices: Prices | null, currency: Currency, lang: 'DE' | 'EN'): string | null {
+export function satsToFiatText(sats: number, prices: Prices | null, currency: Currency, lang: string): string | null {
   if (!prices || !Number.isFinite(sats)) return null;
   const rate = prices[currency];
   if (!(rate != null && rate > 0)) return null;
@@ -109,13 +139,13 @@ export function satsToFiatText(sats: number, prices: Prices | null, currency: Cu
 }
 
 /** „Ungefähr“-Zeichen zuerst: „≈ 12,34 €“ */
-export function approxFiat(sats: number, prices: Prices | null, currency: Currency, lang: 'DE' | 'EN'): string | null {
+export function approxFiat(sats: number, prices: Prices | null, currency: Currency, lang: string): string | null {
   const t = satsToFiatText(sats, prices, currency, lang);
   return t ? '≈ ' + t : null;
 }
 
 /** R3 (Punkt 12): Wert der BSV-Seite beim Tausch – USD immer, dazu die gewählte Währung, wenn sie nicht USD ist. */
-export function swapValueText(sats: number, prices: Prices | null, currency: Currency, lang: 'DE' | 'EN'): string | null {
+export function swapValueText(sats: number, prices: Prices | null, currency: Currency, lang: string): string | null {
   const usd = satsToFiatText(sats, prices, 'USD' as Currency, lang);
   const own = currency === ('USD' as Currency) ? null : satsToFiatText(sats, prices, currency, lang);
   if (!usd && !own) return null;

@@ -1,4 +1,4 @@
-/** Kleines echtes HTTP-fetch über node:http (unabhängig davon, ob andere Tests globalThis.fetch ersetzen). Nur für lokale Mock-Server-Tests. */
+/** Kleines echtes HTTP-fetch über node:http (egal, ob andere Tests globalThis.fetch ersetzen). Nur für lokale Mock-Server-Tests. */
 import http from 'node:http';
 export function httpFetch(url: string, init: any = {}): Promise<any> {
   return new Promise((resolve, reject) => {

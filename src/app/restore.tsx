@@ -1,3 +1,5 @@
+import { isExtraLang } from '@/i18n/lang';
+import { xl } from '@/locales/langs';
 /**
  * r4 – EIN Weg zum Wiederherstellen: Seed-Wörter, privater Schlüssel (WIF/64-hex) oder Kallubi-Sicherungsdatei.
  * Format wird automatisch erkannt. Bei Seeds scannt die App alle gängigen Wallet-Arten (Gap 200) mit Fortschrittsanzeige.
@@ -80,7 +82,7 @@ export default function RestoreScreen() {
     Keyboard.dismiss(); // Datei-Auswahl ist ein System-Dialog
     setErr(null);
     try {
-      const f = await pickImportFile(lang === 'DE');
+      const f = await pickImportFile(lang);
       if (f) setText(f.text);
     } catch (e) { setErr(errText(lang, e)); }
   };
@@ -213,7 +215,7 @@ export default function RestoreScreen() {
             <>
               <Field testID="restore-name" label={R('rsName')} value={name} onChangeText={setName} maxLength={40} />
               <Field testID="restore-pw" label={R('rsPw')} secureTextEntry value={pw} onChangeText={setPw} autoCapitalize="none" autoCorrect={false} />
-              <PasswordHint pw={pw} de={lang === 'DE'} />
+              <PasswordHint pw={pw} de={lang === 'DE'} lang={lang} />
               <Field testID="restore-pw2" label={R('rsPw2')} secureTextEntry value={pw2} onChangeText={setPw2} autoCapitalize="none" autoCorrect={false} />
               {det.kind === 'seed' ? (
                 <>
@@ -255,7 +257,7 @@ export default function RestoreScreen() {
           {plan.paths.map((p) => (
             <View key={p.address} style={s.row}>
               <Text style={s.rowA}>{p.address.slice(0, 10)}…{p.address.slice(-8)}</Text>
-              <Text style={s.rowB}>{lang === 'DE' ? p.label : (p.labelEn ?? p.label)}{p.sats ? ' · ' + bsv(p.sats) + ' BSV' : ''}</Text>
+              <Text style={s.rowB}>{restoreLabel(lang, p)}{p.sats ? ' · ' + bsv(p.sats) + ' BSV' : ''}</Text>
             </View>
           ))}
           {plan.knownPaths.length > 0 ? <Text testID="restore-one-wallet" style={ui.hint}>{R('rsHonest', { n: 1 + plan.knownPaths.length })}</Text> : null}
@@ -291,3 +293,11 @@ const s = themed(() => StyleSheet.create({
   rowB: { color: colors.muted, fontSize: 12 },
   ok: { color: colors.ok, fontWeight: '700' },
 }));
+
+// i18n-105: restore path labels in the additional languages (by English label), English if missing
+const RESTORE_LABEL_KEYS: Record<string, string> = {"BIP44 – Centi, Bitcoin.com, Money Button and others (m/44'/0'/0')": "restorePath.1", "BIP44 BSV – Exodus, ElectrumSV, RelayX, Yours and others (m/44'/236'/0')": "restorePath.2", "Yours ordinals / BSV account 2 (Exodus portfolio 2)": "restorePath.3", "Yours / Panda identity (m/0'/236'/0')": "restorePath.4", "BIP44 account 2 (Centbee change)": "restorePath.5", "ElectrumSV “standard” seed (not BIP39) · m/0/i": "restorePath.6", "BSV account 3 (Exodus portfolio 3)": "restorePath.7", "BIP44 account 3": "restorePath.8"};
+function restoreLabel(lang: string, p: { label: string; labelEn?: string }): string {
+  const en = p.labelEn ?? p.label;
+  if (isExtraLang(lang)) { const k = RESTORE_LABEL_KEYS[en]; return k ? xl(lang, k, en) : en; }
+  return lang === 'DE' ? p.label : (p.labelEn ?? p.label);
+}

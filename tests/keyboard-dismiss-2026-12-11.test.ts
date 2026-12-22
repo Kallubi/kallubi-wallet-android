@@ -1,5 +1,5 @@
 /**
- * 1.0.4 (versionCode 10511, Owner 11.12.2026, echtes Handy): Beim Senden blieb die Tastatur offen.
+ * 1.0.4 (versionCode 10511, Karl 11.12.2026, echtes Handy): Beim Senden blieb die Tastatur offen.
  * Nachfolgende Pruefung ALLER Bildschirme/Dialoge mit Eingabefeld: jede Handlung, die einen Dialog, einen Bestaetigungs-/Ergebnis-
  * Bildschirm, die Kamera, einen System-Dialog oder die naechste Seite oeffnet, schliesst zuerst die Tastatur (Keyboard.dismiss()).
  * Quelltext-Pruefungen der Verdrahtung (wie die uebrigen UI-Tests) + Schutz gegen Rueckschritte: keine Tastatur, die sich selbst oeffnet.
@@ -139,8 +139,8 @@ test('Jede Datei mit Eingabefeld (TextInput/Field) hat Keyboard importiert und m
   }
 });
 
-test('versionCode 10511, Version bleibt 1.0.4', () => {
+test('versionCode 10523, Version 1.0.5 (Test-Build: new receive address for each payment)', () => {
   const app = JSON.parse(fs.readFileSync(path.join(root, 'app.json'), 'utf8'));
-  assert.equal(app.expo.android.versionCode, 10511);
-  assert.equal(app.expo.version, '1.0.4');
+  assert.equal(app.expo.android.versionCode, 10523);
+  assert.equal(app.expo.version, '1.0.5');
 });

@@ -1,6 +1,6 @@
 /**
  * RC2 1.0.4 (1.12.2026): Regressionstests zu den Funden der andersartigen Prüfung RC1 (ANDERSARTIGE-PRUEFUNG-RC1.md).
- * Fälle aus dem Angreifer-/Fuzz-Harness (internal-harness/attack-android.cjs, double-send-android.cjs,
+ * Fälle aus dem Angreifer-/Fuzz-Harness (/workspace/andersartige-pruefung-rc1/h/attack-android.cjs, double-send-android.cjs,
  * fuzz-diff.cjs). Gegenstelle nur 127.0.0.1, Testnet, zufällige Schlüssel im Speicher – nichts geht ins Netz.
  * Neue Funktionen werden absichtlich über `any` angesprochen: so läuft die Datei auch gegen den alten Stand (rc1-104)
  * und zeigt dort, WELCHER Fall früher falsch war (Nachweis „vorher rot, nachher grün“).

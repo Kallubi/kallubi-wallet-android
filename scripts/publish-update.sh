@@ -8,7 +8,7 @@ set -euo pipefail
 cd "$(dirname "$0")/.."
 KEY=${KALLUBI_UPDATE_KEY:-../../kallubi-keys/update-signing-ed25519.pem}
 ACC=${KALLUBI_CF_ACCOUNT_ID:-}; BUCKET=${KALLUBI_R2_BUCKET:-kallubi-wallet}  # Konto-ID nur aus der Umgebung (nicht im Repo)
-BASE=${KALLUBI_UPDATE_BASE:-https://updates.kallubi-bsv-explorer.de}  # Owner-OK B4: gleiche Adresse wie src/config/update.ts
+BASE=${KALLUBI_UPDATE_BASE:-https://updates.kallubi-bsv-explorer.de}  # Karl-OK B4: gleiche Adresse wie src/config/update.ts
 APK=""; VC=""; VN=""; DE=""; EN=""; INSTALLED=0; UPLOAD=0; SWAP=no
 while [ $# -gt 0 ]; do case "$1" in
   --apk) APK="$2"; shift 2;; --version-code) VC="$2"; shift 2;; --version-name) VN="$2"; shift 2;;

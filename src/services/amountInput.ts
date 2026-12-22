@@ -1,3 +1,5 @@
+import { decSep as localeDecSep } from '../i18n/locale';
+import { x } from '@/i18n/lang';
 /**
  * Prüfung 2026-11 (K-9, K-12): Betragseingabe beim Senden in sats, BSV, USD oder EUR – 1:1 dieselben Regeln wie die
  * Desktop-Wallet (ui-helpers.js parseAmount / parseSendAmount / amountInputText). tests/k-amount.test.ts vergleicht beide
@@ -27,7 +29,7 @@ export function parseSavedSendUnit(raw: unknown): AmountUnit {
   const u = String(raw ?? '').trim().toLowerCase();
   return isAmountUnit(u) ? u : DEFAULT_SEND_UNIT;
 }
-export type AmountErr = 'empty' | 'format' | 'satsInt' | 'decimals' | 'zero' | 'price' | 'tooBig' | 'dust' | 'priceOld';
+export type AmountErr = 'empty' | 'format' | 'ambiguous' | 'satsInt' | 'decimals' | 'zero' | 'price' | 'tooBig' | 'dust' | 'priceOld';
 export type AmountResult = { ok: true; sats: number } | { ok: false; err: AmountErr; sats?: number };
 
 export const MIN_SEND_SATS = DUST_LIMIT_SATS;
@@ -53,21 +55,85 @@ export function fiatRateFor(unit: AmountUnit, prices: Prices | null, isMainnet: 
   return usableRate(r) ? r : null;
 }
 
+  /**
+   * i18n-105: Betrag in allen Sprachen lesen. Liefert { whole, frac } (nur Ziffern, frac '' = keine Nachkommastellen)
+   * oder { err: 'format' | 'ambiguous' }.
+   * - Komma UND Punkt als Dezimaltrenner.
+   * - Leerzeichen (auch geschützt \u00a0, schmal \u202f, dünn \u2009) sind nur Tausendertrenner; Gruppen müssen stimmen (1–3 Ziffern, dann 3er-Gruppen).
+   * - Kommen Punkt und Komma beide vor, ist der letzte der Dezimaltrenner, der andere ein Tausendertrenner (1.234,5 / 1,234.5).
+   * - Ein einzelner Trenner mit genau 3 Ziffern danach und 1–3 Ziffern davor (nicht 0) ist mehrdeutig (1.000 = 1 oder 1000?) → 'ambiguous'.
+   * - Ein Trennerzeichen mehrfach ohne das andere (1.000.000) gilt als Tausendertrenner, wenn die Gruppen stimmen.
+   * - Ziffern nur 0–9.
+   */
+export function splitAmountText(str: unknown): { whole?: string; frac?: string; err?: 'empty' | 'format' | 'ambiguous' } {
+    const raw = String(str == null ? '' : str).trim()
+    if (!raw) return { err: 'empty' }
+    if (!/^[0-9.,\s\u00a0\u202f\u2009]+$/.test(raw)) return { err: 'format' }
+    const hasSpace = /[\s\u00a0\u202f\u2009]/.test(raw)
+    const groupsOk = function (intPart: string, seps: string) {
+      // intPart: Ziffern + Tausendertrenner (Leerzeichen und/oder seps)
+      const cls = '[\\s\\u00a0\\u202f\\u2009' + seps.replace('.', '\\.') + ']'
+      if (!new RegExp(cls).test(intPart)) return /^\d+$/.test(intPart)
+      const parts = intPart.split(new RegExp(cls))
+      const used = intPart.match(new RegExp(cls, 'g')) || []
+      const kinds: Record<string, number> = {}
+      used.forEach(function (c) { kinds[/[\s\u00a0\u202f\u2009]/.test(c) ? ' ' : c] = 1 })
+      if (Object.keys(kinds).length > 1) return false
+      if (!/^[1-9]\d{0,2}$/.test(parts[0])) return false
+      for (var i = 1; i < parts.length; i++) if (!/^\d{3}$/.test(parts[i])) return false
+      return true
+    }
+    const strip = function (s: string) { return s.replace(/[\s\u00a0\u202f\u2009.,]/g, '') }
+    const dots = (raw.match(/\./g) || []).length, commas = (raw.match(/,/g) || []).length
+    let decPos = -1, groupSeps = ''
+    if (dots && commas) {
+      decPos = Math.max(raw.lastIndexOf('.'), raw.lastIndexOf(','))
+      const decCh = raw[decPos] as string
+      const other = decCh === '.' ? ',' : '.'
+      if ((decCh === '.' ? dots : commas) !== 1) return { err: 'format' }
+      groupSeps = other
+    } else if (dots + commas === 1) {
+      const p = Math.max(raw.lastIndexOf('.'), raw.lastIndexOf(','))
+      const left = raw.slice(0, p), right = raw.slice(p + 1)
+      if (!hasSpace && /^\d{3}$/.test(right) && /^[1-9]\d{0,2}$/.test(left)) return { err: 'ambiguous' }
+      decPos = p
+    } else if (dots + commas > 1) {
+      groupSeps = dots ? '.' : ','
+      if (!groupsOk(raw, groupSeps)) return { err: 'format' }
+      return { whole: strip(raw), frac: '' }
+    }
+    let intPart = decPos < 0 ? raw : raw.slice(0, decPos)
+    const frac = decPos < 0 ? '' : raw.slice(decPos + 1)
+    if (!/^\d*$/.test(frac)) return { err: 'format' }
+    if (intPart === '' && decPos >= 0) intPart = '0'
+    if (hasSpace || groupSeps) { if (!groupsOk(intPart, groupSeps)) return { err: 'format' } }
+    else if (!/^\d+$/.test(intPart)) return { err: 'format' }
+    return { whole: strip(intPart), frac: frac }
+  }
+
+/** i18n-105: Eingabe (alle Sprachen) → maschinenlesbar mit Punkt, ohne Tausendertrenner; mehrdeutig/ungültig → null */
+export function amountMachine(str: unknown): string | null {
+  const sp = splitAmountText(str);
+  if (sp.err || !/^\d+$/.test(sp.whole ?? '') || !/^\d*$/.test(sp.frac ?? '')) return null;
+  const w = (sp.whole as string).replace(/^0+(?=\d)/, '');
+  return sp.frac ? w + '.' + sp.frac : w;
+}
+
 export function parseAmount(str: unknown, unit: AmountUnit, price?: number | null): AmountResult {
-  const s = String(str == null ? '' : str).trim().replace(/\s+/g, '');
-  if (!s) return { ok: false, err: 'empty' };
+  const sp = splitAmountText(str);
+  if (sp.err) return { ok: false, err: sp.err as AmountErr };
   if (unit === 'sats') {
-    if (!/^\d+$/.test(s)) return { ok: false, err: /^\d+[.,]\d+$/.test(s) ? 'satsInt' : 'format' };
+    if (sp.frac !== '') return { ok: false, err: 'satsInt' };
+    const s = sp.whole as string;
+    if (!/^\d+$/.test(s)) return { ok: false, err: 'format' };
     if (s.length > 16) return { ok: false, err: 'tooBig' };
     const n = Number(s);
     if (!Number.isSafeInteger(n) || n > 21e14) return { ok: false, err: 'tooBig' };
     if (n <= 0) return { ok: false, err: 'zero' };
     return { ok: true, sats: n };
   }
-  const m = /^(\d+)(?:[.,](\d*))?$/.exec(s);
-  if (!m) return { ok: false, err: 'format' };
-  const whole = m[1] as string;
-  const frac = m[2] ?? '';
+  const whole = sp.whole as string;
+  const frac = sp.frac ?? '';
   if (unit === 'bsv') {
     if (frac.length > 8) return { ok: false, err: 'decimals' };
     if (whole.length > 8) return { ok: false, err: 'tooBig' };
@@ -102,7 +168,7 @@ export function parseSendAmount(str: unknown, unit: AmountUnit, price?: number |
   return r;
 }
 
-const decSep = (lang: string) => (/^de$/i.test(lang) ? ',' : '.');
+const decSep = (lang: string) => (localeDecSep(lang));
 
 /** sats als Eingabetext in einer Einheit (Einheitenwechsel: gleicher Wert, nur andere Einheit). */
 export function amountInputText(sats: number, unit: AmountUnit, price: number | null | undefined, lang: string): string {
@@ -131,7 +197,7 @@ export function maxDecimals(unit: AmountUnit): number {
 }
 
 /**
- * R3 (Punkt 10, Owner-Screenshots: unendlich viele Nullen möglich): Eingabe schon beim Tippen begrenzen.
+ * R3 (Punkt 10, Karl-Screenshots: unendlich viele Nullen möglich): Eingabe schon beim Tippen begrenzen.
  * - Leerzeichen (auch geschützte) und alles außer Ziffern/Komma/Punkt fallen weg.
  * - Höchstens `max` Nachkommastellen (weitere Ziffern werden nicht angenommen; bei BSV < 1 sat, bei USD/EUR < 1 Cent).
  * - sats (max 0): kein Trenner – getippter Trenner wird ignoriert.
@@ -161,6 +227,7 @@ export function limitAmountInput(raw: string, max: number, prev = '', dot = fals
 /** Hinweistexte (DE/EN) – gleicher Inhalt wie Desktop amtErr_*. */
 export const AMOUNT_ERR_TEXT: Record<AmountErr, [string, string]> = {
   empty: ['Bitte Betrag eingeben.', 'Please enter an amount.'],
+  ambiguous: ["Betrag nicht eindeutig – „1.000“ kann 1 oder 1000 bedeuten. Bitte ohne Tausendertrenner schreiben, z. B. 1000 oder 1,5.", "Amount not clear – “1.000” can mean 1 or 1000. Please write it without a thousands separator, e.g. 1000 or 1.5."],
   format: ['Betrag ungültig – nur Ziffern und ein Komma.', 'Invalid amount – digits and one decimal point only.'],
   satsInt: ['Bei sats nur ganze Zahlen (keine Kommastellen).', 'sats must be whole numbers (no decimals).'],
   decimals: ['Zu viele Nachkommastellen (BSV höchstens 8, USD/EUR höchstens 2).', 'Too many decimals (BSV max. 8, USD/EUR max. 2).'],
@@ -172,5 +239,5 @@ export const AMOUNT_ERR_TEXT: Record<AmountErr, [string, string]> = {
 };
 export function amountErrText(err: AmountErr, lang: string): string {
   const t = AMOUNT_ERR_TEXT[err] ?? AMOUNT_ERR_TEXT.format;
-  return /^de$/i.test(lang) ? t[0] : t[1];
+  return x(lang, 'amountErr.' + err, t[1]) ?? (/^de$/i.test(lang) ? t[0] : t[1]);
 }

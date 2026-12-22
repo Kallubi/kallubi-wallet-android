@@ -1,5 +1,5 @@
 /**
- * 1.0.4 (Owner 11.12.2026): App-Wechsel-Sperre wie bei HandCash.
+ * 1.0.4 (Karl 11.12.2026): App-Wechsel-Sperre wie bei HandCash.
  * Sobald eine entsperrte Wallet in den Hintergrund geht (andere App, Startbildschirm, Bildschirm aus, Anruf),
  * wird sie SOFORT gesperrt – beim Zurückkommen ist PIN / Biometrie / Passwort nötig.
  *

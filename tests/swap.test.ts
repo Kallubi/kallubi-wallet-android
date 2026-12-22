@@ -87,7 +87,7 @@ test('Swap: Client – Header, keine Weiterleitung, Fehler-Code, Query-Kodierung
   assert.equal(calls.length, 3);
 });
 
-const DESK = [process.env.KALLUBI_DESKTOP ? process.env.KALLUBI_DESKTOP.replace(/\/$/, '') + '/wallet-swap.cjs' : ''].filter(Boolean).find((p) => fs.existsSync(p)) || '';
+const DESK = ['/workspace/kallubi-desktop-r6/wallet-swap.cjs', '/workspace/wallet-redesign/r4/wallet-swap.cjs', process.env.KALLUBI_DESKTOP ? process.env.KALLUBI_DESKTOP.replace(/\/$/, '') + '/wallet-swap.cjs' : ''].filter(Boolean).find((p) => fs.existsSync(p)) || '';
 test('Swap: gleiche Ergebnisse wie Desktop r4', { skip: !fs.existsSync(DESK) && 'Desktop-Code nicht vorhanden' }, () => {
   // eslint-disable-next-line @typescript-eslint/no-require-imports
   const D = require(DESK);
@@ -116,7 +116,9 @@ test('Swap Kauf-Build: Verkauf bleibt ohne SELL-Flag aus, Create-Pfad sperrt Ver
   const src = fs.readFileSync(path.resolve(__dirname, '../src/features/swap/SwapScreen.tsx'), 'utf8');
   assert.match(src, /dir === 'out' && !sellOn/);
   assert.match(src, /network !== 'main'/);
-  assert.match(src, /buildCreate\([^)]*own, network\)/);
+  // 1.0.5: buy pays out to the current rotating receive address (payTo); sell keeps the main address (own)
+  assert.match(src, /buildCreate\([^)]*payTo, network, mineNow\)/);
+  assert.match(src, /const payTo = to === 'bsv' \? await payoutNow\(mineNow\) : own/);
   assert.match(src, /const own = session\?\.wallet\.address/);
   const feat = fs.readFileSync(path.resolve(__dirname, '../src/config/features.ts'), 'utf8');
   assert.match(feat, /SELL: process\.env\.EXPO_PUBLIC_KALLUBI_SWAP === '1' && process\.env\.EXPO_PUBLIC_KALLUBI_SELL === '1'/);

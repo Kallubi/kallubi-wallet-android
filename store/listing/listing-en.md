@@ -1,6 +1,6 @@
 # Google Play listing – ENGLISH (default language)
 
-> DRAFT for review – nothing has been uploaded. Brand rules applied: English first, "Bitcoin SV (BSV) ≠ Bitcoin (BTC)", no guaranteed-recovery claims, no invented claims, no audit claims.
+> DRAFT for review – nothing has been uploaded. Brand rules applied: English first, "Bitcoin SV (BSV) ≠ Bitcoin (BTC)", no guaranteed-recovery claims, no invented claims, no claims of an external review.
 
 ## App name (max 30 characters)
 ```

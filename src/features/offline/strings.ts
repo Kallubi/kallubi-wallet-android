@@ -1,3 +1,4 @@
+import { x } from '@/i18n/lang';
 /**
  * Texte „Offline senden“ (Beta, Testnet). [Deutsch, Englisch]. Platzhalter: {name}. Keine Links, keine Dienstnamen.
  * Die Texte decken sich mit der Signer-App (gleiche Begriffe: „Offline senden“, „Signer hinzufügen“, Prüfwörter).
@@ -60,6 +61,8 @@ export const OFFLINE_STRINGS = {
   balanceUnknown: ['Saldo unbekannt', 'Balance unknown'],
   receiveTitle: ['Empfangen (Testnet)', 'Receive (testnet)'],
   receiveTitleMain: ['Empfangen (Mainnet)', 'Receive (mainnet)'],
+  receiveRotate: ['Neue Adresse für jede Zahlung – alte Adressen bleiben gültig.', 'New address for each payment – old addresses stay valid.'],
+  receiveExhausted: ['Alle Empfangsadressen dieses Signers sind benutzt. Diese Adresse funktioniert weiter. Für neue Adressen den Signer neu koppeln.', 'All receive addresses of this signer are used. This address still works. Pair the signer again to get new addresses.'],
   receiveHint: ['Diese Adresse gehört dem Signer. Hierhin Test-Coins senden.', 'This address belongs to the signer. Send test coins here.'],
   receiveHintMain: ['Diese Adresse gehört dem Signer. Sende zuerst nur einen kleinen Testbetrag.', 'This address belongs to the signer. First send only a small test amount.'],
   sendOffline: ['Offline senden', 'Send offline'],
@@ -109,6 +112,8 @@ export const OFFLINE_STRINGS = {
     'The words are a check against accidents, not proof of authenticity. What matters is checking amount and recipient on the signer.',
   ],
   e_BAD_QR: ['Dieser QR-Code gehört nicht zum Kallubi Signer.', 'This QR code does not belong to the Kallubi Signer.'],
+  e_PRIVATE_MATERIAL: ['Dieser QR-Code enthält geheime Schlüsseldaten. Kopplung abgelehnt – zeige ihn niemandem und koppel nur mit dem Kopplungs-Code des Signers.', 'This QR code contains secret key data. Pairing refused – do not show it to anyone and pair only with the signer\'s pairing code.'],
+  e_BAD_KEY: ['Der Kopplungs-Code enthält keinen gültigen öffentlichen Schlüssel. Nochmal scannen.', 'The pairing code does not contain a valid public key. Scan again.'],
   e_BAD_CHECKSUM: ['QR-Teil beschädigt (falsch gelesen?). Nochmal scannen.', 'QR part damaged (misread?). Scan again.'],
   e_WRONG_SESSION: ['Dieser QR-Teil gehört zu einer anderen Nachricht. Es wird neu begonnen.', 'This QR part belongs to a different message. Starting over.'],
   e_WRONG_TYPE: ['Das ist nicht der erwartete QR-Code.', 'That is not the expected QR code.'],
@@ -122,6 +127,10 @@ export const OFFLINE_STRINGS = {
   e_INSUFFICIENT: ['Guthaben reicht nicht für Betrag plus Gebühr.', 'Not enough funds for amount plus fee.'],
   e_TOO_LARGE: ['Zu viele Eingänge für einen QR-Code. Sende einen kleineren Betrag.', 'Too many inputs for one QR code. Send a smaller amount.'],
   e_NO_CHANGE_ADDRESS: ['Alle Wechselgeld-Adressen sind benutzt. Koppele den Signer neu.', 'All change addresses are used. Pair the signer again.'],
+  e_CHANGE_TOO_SMALL: ['Ohne Wechselgeld darf die Gebühr höchstens 54 sats über der normalen Gebühr liegen. Wähle die normale Gebühr oder einen etwas kleineren Betrag, dann gibt es Wechselgeld. Nichts wurde gesendet.', 'Without change, the fee may be at most 54 sats above the normal fee. Choose the normal fee or a slightly smaller amount so there is change. Nothing was sent.'],
+  e_DUST_OUTPUT: ['Ein Betrag liegt unter 55 sats (Staub). Der Signer lehnt das ab. Nichts wurde gesendet.', 'An amount is below 55 sats (dust). The signer refuses this. Nothing was sent.'],
+  e_DUST_CHANGE: ['Das Wechselgeld läge unter 55 sats (Staub). Der Signer lehnt das ab. Nichts wurde gesendet.', 'The change would be below 55 sats (dust). The signer refuses this. Nothing was sent.'],
+  e_MISSING_CHANGE: ['Wechselgeld fehlt: 55 sats oder mehr würden ohne Rückgabe an die Gebühr gehen. Der Signer lehnt das ab. Nichts wurde gesendet.', 'Change is missing: 55 sats or more would go to the fee instead of coming back to you. The signer refuses this. Nothing was sent.'],
   e_UNKNOWN_REQUEST: ['Zu dieser Antwort gibt es keine offene Zahlung (abgelaufen oder verworfen).', 'No open payment belongs to this answer (expired or discarded).'],
   e_ALREADY_DONE: ['Diese Antwort wurde schon verwendet.', 'This answer was already used.'],
   e_EXPIRED: ['Die Zahlungsanfrage ist abgelaufen. Erstelle sie neu.', 'The payment request expired. Create it again.'],
@@ -179,15 +188,15 @@ export function setOfflineNetwork(net: 'main' | 'test'): void {
   mainWording = net === 'main';
 }
 
-export function ot(lang: 'DE' | 'EN', k: OfflineKey, v: Record<string, string | number> = {}): string {
+export function ot(lang: string, k: OfflineKey, v: Record<string, string | number> = {}): string {
   const mk = `${k}Main` as OfflineKey;
   const key = mainWording && mk in OFFLINE_STRINGS ? mk : k;
-  const s = OFFLINE_STRINGS[key][lang === 'DE' ? 0 : 1] as string;
+  const s = (x(lang, 'offline.' + key, OFFLINE_STRINGS[key][1] as string) ?? OFFLINE_STRINGS[key][lang === 'DE' ? 0 : 1]) as string;
   return s.replace(/\{(\w+)\}/g, (_, n) => (n in v ? String(v[n]) : `{${n}}`));
 }
 
 /** Fehlertext: bekannter Code → Text; Netzwerkfehler → neutraler Text; sonst kurze, bereinigte Meldung (nie Geheimnisse). */
-export function offlineErrorText(lang: 'DE' | 'EN', e: unknown): string {
+export function offlineErrorText(lang: string, e: unknown): string {
   const code = (e as { code?: unknown })?.code;
   if (typeof code === 'string') {
     const key = `e_${code}` as OfflineKey;

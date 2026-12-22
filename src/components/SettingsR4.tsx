@@ -16,6 +16,7 @@ import Constants from 'expo-constants';
 import { errText } from '@/i18n/errors';
 import { UpdateCard } from '@/features/update/UpdateUI';
 import { updateSupported } from '@/features/update/updateRuntime';
+import { lx } from '@/i18n/lang';
 
  
 const VERSION: string = require('../../package.json').version;
@@ -142,19 +143,17 @@ export function SettingsR4({ section }: { section: SettingsSection }) {
       <Card testID="settings-about">
         <Text style={s.kicker}>{R('stAbout').toUpperCase()}</Text>
         <Btn small kind="link" title={R('spOpenX') + ' · @KallubiBSV ↗'} onPress={() => Linking.openURL(SUPPORT_X_URL)} />
-        {SOURCE_URL ? <Btn small kind="link" title={(lang === 'DE' ? 'Quellcode ansehen' : 'View source code') + ' ↗'} onPress={() => Linking.openURL(SOURCE_URL)} /> : null}
+        {SOURCE_URL ? <Btn small kind="link" title={(lx(lang, "inline.settingsr4.01", ('Quellcode ansehen'), ('View source code'))) + ' ↗'} onPress={() => Linking.openURL(SOURCE_URL)} /> : null}
         <Text style={ui.hint} testID="about-version">{R('spVersion')} {VERSION} (build {String((Constants.expoConfig as any)?.android?.versionCode ?? '?')}) · {R('legalSource')}</Text>
         <Text style={ui.hint} testID="about-verify">
-          {lang === 'DE'
-            ? 'Echtheit prüfen: Auf einem Rechner „apksigner verify --print-certs kallubi.apk“ ausführen. Die Zertifikats-SHA-256 muss so lauten:'
-            : 'Verify authenticity: on a computer run “apksigner verify --print-certs kallubi.apk”. The certificate SHA-256 must be:'}
+          {lx(lang, "inline.settingsr4.02", ('Echtheit prüfen: Auf einem Rechner „apksigner verify --print-certs kallubi.apk“ ausführen. Die Zertifikats-SHA-256 muss so lauten:'), ('Verify authenticity: on a computer run “apksigner verify --print-certs kallubi.apk”. The certificate SHA-256 must be:'))}
         </Text>
         <Text selectable style={[ui.hint, { fontFamily: 'monospace', fontSize: 11 }]}>{RELEASE_CERT_SHA256}</Text>
       </Card>
       ) : null}
       {section === 'about' && updateSupported() ? (
         <Card testID="settings-updates">
-          <Text style={s.kicker}>{lang === 'DE' ? 'UPDATES' : 'UPDATES'}</Text>
+          <Text style={s.kicker}>{lx(lang, "inline.settingsr4.03", ('UPDATES'), ('UPDATES'))}</Text>
           <UpdateCard lang={lang} />
         </Card>
       ) : null}

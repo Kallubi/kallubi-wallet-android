@@ -1,6 +1,6 @@
 # Google-Play-Eintrag – DEUTSCH (zweite Sprache)
 
-> ENTWURF zur Prüfung – nichts wurde hochgeladen. Markenregeln: „Bitcoin SV (BSV) ≠ Bitcoin (BTC)“, keine Wiederherstellungs-Versprechen, keine erfundenen Aussagen, keine Audit-Behauptung.
+> ENTWURF zur Prüfung – nichts wurde hochgeladen. Markenregeln: „Bitcoin SV (BSV) ≠ Bitcoin (BTC)“, keine Wiederherstellungs-Versprechen, keine erfundenen Aussagen, keine Behauptung einer externen Prüfung.
 
 ## App-Name (max. 30 Zeichen)
 ```

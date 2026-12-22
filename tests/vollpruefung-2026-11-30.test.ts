@@ -56,11 +56,11 @@ function variants(m: string): [string, string, boolean | null][] {
   ];
 }
 
-test('Vollprüfung Recovery: Desktop-Quelle ist dieselbe Version 1.0.4 (kein alter Nachbar-Zweig)', (t) => {
+test('Vollprüfung Recovery: Desktop-Quelle ist dieselbe Version 1.0.5 (kein alter Nachbar-Zweig)', (t) => {
   need(t);
-  assert.equal(D().pkgVersion, '1.0.4');
+  assert.equal(D().pkgVersion, '1.0.5');
   const own = JSON.parse(fs.readFileSync(path.join(__dirname, '..', 'app.json'), 'utf8')).expo.version;
-  assert.equal(own, '1.0.4');
+  assert.equal(own, '1.0.5');
 });
 
 test('Vollprüfung Recovery: Eingabe-Matrix 12/24 Wörter – Android entscheidet wie Desktop, erwartetes Ergebnis', (t) => {

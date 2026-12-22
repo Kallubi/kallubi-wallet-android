@@ -1,5 +1,5 @@
 /**
- * R3 Zweit-Prüfer (BEFUNDE-R3.md) + Owner OK 3.12.: Verhaltens-Tests für A2, A3, A5, B2, B3, B5, B7, B8, B10, Punkt 6 (C5), Punkt 11 Mainnet (C6).
+ * R3 Zweit-Prüfer (BEFUNDE-R3.md) + Karls OK 3.12.: Verhaltens-Tests für A2, A3, A5, B2, B3, B5, B7, B8, B10, Punkt 6 (C5), Punkt 11 Mainnet (C6).
  * Alles offline; Seeds sind Wegwerf-Seeds nur im Speicher.
  */
 import { test } from 'node:test';
@@ -201,7 +201,7 @@ test('B4: ehrliche Meldung bei 404 („Noch kein Update veröffentlicht“), eig
   assert.equal(C.UPDATE_HOST, 'updates.kallubi-bsv-explorer.de');
   assert.equal(C.UPDATE_MANIFEST_URL, 'https://updates.kallubi-bsv-explorer.de/update/android/latest.json');
   assert.equal(U.isAllowedApkUrl('https://updates.kallubi-bsv-explorer.de/update/android/abc/k.apk'), true);
-  assert.equal(U.isAllowedApkUrl('https://pub-00000000000000000000000000000000.r2.dev/update/android/abc/k.apk'), false, 'alte Adresse nicht mehr erlaubt');
+  assert.equal(U.isAllowedApkUrl('https://pub-2f3cbd95d0764aa69cd4e371a75eed53.r2.dev/update/android/abc/k.apk'), false, 'alte Adresse nicht mehr erlaubt');
   const rt = R('src/features/update/updateRuntime.ts');
   assert.ok(rt.indexOf("if (r.status === 404) throw new UpdateError('UPDATE_NONE')") < rt.indexOf("if (!r.ok) throw new UpdateError('UPDATE_NETWORK')"));
   assert.match(R('scripts/publish-update.sh'), /BASE=\$\{KALLUBI_UPDATE_BASE:-https:\/\/updates\.kallubi-bsv-explorer\.de\}/);

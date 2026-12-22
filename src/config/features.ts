@@ -14,11 +14,11 @@
  *                  Zum Ausschalten: EXPO_PUBLIC_KALLUBI_NODE=off
  *  TESTNET         Netzwechsel Mainnet/Testnet auf dem Startbildschirm (Standard AN, wie Desktop).
  *                  Zum Ausschalten: EXPO_PUBLIC_KALLUBI_TESTNET=0
- *  OFFLINE         Watch-only + „Offline senden“ mit dem Kallubi-Signer (alter Offline-Handy). Nur Testnet (Beta). Standard AN.
- *                  Zum Ausschalten: EXPO_PUBLIC_KALLUBI_OFFLINE=0
+ *  OFFLINE         Watch-only + „Offline senden“ mit dem Kallubi-Signer (alter Offline-Handy). 1.0.5: in diesem Release
+ *                  Standard AUS (keine Einstiege sichtbar, Code bleibt). Zum Einschalten: EXPO_PUBLIC_KALLUBI_OFFLINE=1
  *  OFFLINE_MAINNET R3 (3.12.): „Offline senden“ auch im Mainnet (mit kallubi-sign Mainnet-Beta, eigener Warn- und
- *                  Haftungshinweis). Standard AUS – erst nach Owner echtem Mainnet-Test (KB-54) und OK einschalten:
- *                  EXPO_PUBLIC_KALLUBI_OFFLINE_MAINNET=1. Der Protokoll-Schalter MAINNET_ENABLED allein reicht nicht.
+ *                  Haftungshinweis). Ab 1.0.5 Standard AN (Mainnet-Test KB-54 bestanden); zum Ausschalten:
+ *                  EXPO_PUBLIC_KALLUBI_OFFLINE_MAINNET=0. Der Protokoll-Schalter MAINNET_ENABLED allein reicht nicht.
  */
 export type NodeBroadcastMode = 'off' | 'auto';
 
@@ -28,12 +28,12 @@ export const FEATURES: { SWAP: boolean; SELL: boolean; NODE_BROADCAST: NodeBroad
   SELL: process.env.EXPO_PUBLIC_KALLUBI_SWAP === '1' && process.env.EXPO_PUBLIC_KALLUBI_SELL === '1',
   NODE_BROADCAST: process.env.EXPO_PUBLIC_KALLUBI_NODE === 'off' ? 'off' : 'auto',
   TESTNET: process.env.EXPO_PUBLIC_KALLUBI_TESTNET !== '0',
-  OFFLINE: process.env.EXPO_PUBLIC_KALLUBI_OFFLINE !== '0',
-  OFFLINE_MAINNET: process.env.EXPO_PUBLIC_KALLUBI_OFFLINE_MAINNET === '1',
+  OFFLINE: process.env.EXPO_PUBLIC_KALLUBI_OFFLINE === '1',
+  OFFLINE_MAINNET: process.env.EXPO_PUBLIC_KALLUBI_OFFLINE_MAINNET !== '0',
 };
 
 export const swapEnabled = () => FEATURES.SWAP === true;
 export const testnetEnabled = () => FEATURES.TESTNET === true;
 export const offlineEnabled = () => FEATURES.OFFLINE === true && FEATURES.TESTNET === true;
-/** R3: Mainnet für „Offline senden“ – App-Schalter, Standard AUS (zusätzlich zum Protokoll-Schalter MAINNET_ENABLED). */
+/** R3: Mainnet für „Offline senden“ – App-Schalter, ab 1.0.5 Standard AN (zusätzlich zum Protokoll-Schalter MAINNET_ENABLED). */
 export const offlineMainnetEnabled = () => FEATURES.OFFLINE_MAINNET === true;

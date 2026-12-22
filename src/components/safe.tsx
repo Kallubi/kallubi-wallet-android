@@ -73,7 +73,7 @@ export function useKeyboardHeight(): number {
 
 
 /**
- * R3 (Owner, 3.12.): Bei offener Tastatur muss der Haupt-Knopf unter einem Formular sichtbar sein – egal in welchem Feld der
+ * R3 (Karl, 3.12.): Bei offener Tastatur muss der Haupt-Knopf unter einem Formular sichtbar sein – egal in welchem Feld der
  * Cursor steht (vorher nur im letzten Feld). Haupt-Knöpfe melden sich hier an (Btn gold/danger, dazu einzelne Tap-Knöpfe);
  * SafeScroll schiebt nach dem Einblenden der Tastatur so weit hoch, dass der nächste Haupt-Knopf UNTER dem Feld über der
  * Tastatur liegt – aber nie so weit, dass das Feld selbst oben verschwindet.

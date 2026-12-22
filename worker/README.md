@@ -31,7 +31,7 @@ node test/live-smoke.mjs       # liest CHANGENOW_API_KEY aus der Umgebung, gibt 
 
 ## DEPLOY – nur nach ausdrücklichem OK des Maintainers
 ```bash
-cd worker
+cd /workspace/android-redesign/r4/worker
 export CLOUDFLARE_API_TOKEN="$CLOUDFLARE_WORKERS_TOKEN"        # Workers-Token aus der Umgebung
 npx wrangler deploy                                            # Worker kallubi-swap-proxy; öffentlich: https://swap.kallubi-bsv-explorer.de
 # Schlüssel als Secret hinterlegen (Wert kommt aus der Umgebung, wird nicht angezeigt):

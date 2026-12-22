@@ -1,3 +1,4 @@
+import { isExtraLang, xl } from '@/locales/langs';
 /**
  * r4: Update-Prüfung – reine Logik (keine nativen Importe → testbar).
  *
@@ -145,7 +146,7 @@ export async function verifyDownloadedApk(m: Pick<UpdateManifest, 'sha256' | 'si
   if (got !== m.sha256) throw new UpdateError('UPDATE_HASH_MISMATCH');
 }
 
-export function updateErrorText(de: boolean, e: unknown): string {
+export function updateErrorText(de: boolean | string, e: unknown): string {
   const code = e instanceof UpdateError ? e.code : 'UPDATE_NETWORK';
   const T: Record<string, [string, string]> = {
     UPDATE_SIG_INVALID: ['Die Update-Information ist nicht echt (Signatur ungültig). Nichts wurde installiert.', 'The update information is not authentic (invalid signature). Nothing was installed.'],
@@ -157,6 +158,11 @@ export function updateErrorText(de: boolean, e: unknown): string {
     UPDATE_NONE: ['Noch kein Update veröffentlicht. Du hast die neueste Version.', 'No update has been published yet. You have the latest version.'],
   };
   const t = T[code];
-  if (t) return de ? t[0] : t[1];
-  return de ? 'Die Update-Information ist ungültig oder passt nicht zu dieser App. Nichts wurde installiert.' : 'The update information is invalid or does not match this app. Nothing was installed.';
+  // i18n-105: a language code of an additional language may be passed instead of the boolean
+  if (typeof de === 'string' && isExtraLang(de)) {
+    if (t) return xl(de, 'update.' + code, t[1]);
+    return xl(de, 'inline.update.01', 'The update information is invalid or does not match this app. Nothing was installed.');
+  }
+  if (t) return de === true ? t[0] : t[1];
+  return de === true ? 'Die Update-Information ist ungültig oder passt nicht zu dieser App. Nichts wurde installiert.' : 'The update information is invalid or does not match this app. Nothing was installed.';
 }

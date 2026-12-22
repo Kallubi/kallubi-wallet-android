@@ -1,5 +1,5 @@
 /**
- * R3 (Owner-OK 3.12.): native Schlüssel-Ableitung mit Selbsttest und Rückfall auf noble; Datei-Import async.
+ * R3 (Karl-OK 3.12.): native Schlüssel-Ableitung mit Selbsttest und Rückfall auf noble; Datei-Import async.
  * Der native Weg wird hier mit node:crypto (OpenSSL) nachgebildet – der echte Bouncy-Castle-Differenztest
  * (5684 Fälle, bit-gleich) liegt in den Prüfprotokollen; im Gerät prüft der Selbsttest feste Prüfwerte.
  */
@@ -23,7 +23,7 @@ const R = (f: string) => fs.readFileSync(path.join(root, f), 'utf8');
 const SEED = 'abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon about'; // öffentlicher Testvektor
 const PW = 'test-passwort-r3-ä€';
 
-// Nachbildung der Brücke: Bytes rein (Kopie wie Expo), Bytes raus – wie KallubiKdfModule.kt nach Owner-OK B5
+// Nachbildung der Brücke: Bytes rein (Kopie wie Expo), Bytes raus – wie KallubiKdfModule.kt nach Karl-OK B5
 const nodeNative = (): NativeKdf & { calls: number } => {
   const o = {
     calls: 0,
@@ -137,7 +137,7 @@ test('Punkt 5: Datei-Import async = sync (Android-Datei, altes v3, Desktop-Datei
 
 test('Natives Modul: feste BC-Version, Prüfsumme hinterlegt, Grenzen, Hintergrund-Faden, Installation beim Start', () => {
   const g = R('modules/kallubi-kdf/android/build.gradle');
-  assert.match(g, /implementation 'org\.bouncycastle:bcprov-jdk18on:1\.84'/); // Owner-OK B9
+  assert.match(g, /implementation 'org\.bouncycastle:bcprov-jdk18on:1\.84'/); // Karl-OK B9
   assert.match(R('security/BC-JAR.sha256'), /^64d6c5a6121fcd927152dd182cbed39afe0fda641a970d9bcc0c9cb1858b2731 {2}bcprov-jdk18on-1\.84\.jar/);
   const k = R('modules/kallubi-kdf/android/src/main/java/de/kallubi/kdf/KallubiKdfModule.kt');
   assert.match(k, /log2n in 10\.\.17 && r == 8 && p == 1/);
@@ -164,17 +164,17 @@ test('Punkt 3: Auto-Sperre pausiert während Ableitung (Zähler), Hintergrund-Sp
   assert.match(w, /if \(relock\.current\.onBackground\(ctx\(\)\) === 'lock'\) lockForAppSwitch\(\);/, 'Hintergrund-Sperre bleibt (jetzt sofort)');
 });
 
-test('Punkt 13: Offline-Mainnet hinter App-Schalter (Standard AUS), eigener Mainnet-Hinweis, mit Schalter AN freigegeben', async () => {
+test('Punkt 13: Offline-Mainnet hinter App-Schalter (ab 1.0.5 Standard AN, mit =0 aus), eigener Mainnet-Hinweis', async () => {
   const { offlineNetworkAllowed } = await import('../src/services/offline/net');
-  assert.equal(offlineNetworkAllowed('main'), false, 'Standard AUS');
+  assert.equal(offlineNetworkAllowed('main'), true, 'Standard AN (1.0.5)');
   assert.equal(offlineNetworkAllowed('test'), true, 'Testnet weiter voll');
   const { execFileSync } = await import('node:child_process');
   const out = execFileSync(process.execPath, ['-e', "require('./scripts/ts-register');const n=require('./src/services/offline/net.ts');console.log(n.offlineNetworkAllowed('main'))"],
-    { cwd: root, env: { ...process.env, EXPO_PUBLIC_KALLUBI_OFFLINE_MAINNET: '1' } }).toString().trim();
-  assert.equal(out, 'true', 'mit EXPO_PUBLIC_KALLUBI_OFFLINE_MAINNET=1 frei');
+    { cwd: root, env: { ...process.env, EXPO_PUBLIC_KALLUBI_OFFLINE_MAINNET: '0' } }).toString().trim();
+  assert.equal(out, 'false', 'mit EXPO_PUBLIC_KALLUBI_OFFLINE_MAINNET=0 gesperrt');
   const ad = R('src/services/offline/adapters.ts');
   assert.match(ad, /const keyFor = \(net: 'main' \| 'test'\) => \(net === 'main' \? DISCLAIMER_KEY \+ '\.main' : DISCLAIMER_KEY\)/, 'eigene Zustimmung fürs Mainnet');
   assert.match(R('src/features/offline/OfflineScreen.tsx'), /offlineDisclaimerAccepted\(undefined, net\)/);
   assert.match(R('src/features/offline/strings.ts'), /Mainnet = ECHTES Geld/);
-  for (const f of ['scripts/build-release-apk.sh']) if (fs.existsSync(path.join(root, f))) assert.doesNotMatch(R(f), /OFFLINE_MAINNET=1/);
+  for (const f of ['scripts/build-release-apk.sh']) if (fs.existsSync(path.join(root, f))) assert.doesNotMatch(R(f), /OFFLINE_MAINNET=0/);
 });

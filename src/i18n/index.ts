@@ -3,6 +3,7 @@
  * Ältere Seiten nutzen weiter ihre eingebauten DE/EN-Texte.
  */
 import { useWallet } from '@/context/WalletContext';
+import { x } from '@/i18n/lang';
 
 const DE = {
   // Navigation
@@ -89,8 +90,8 @@ const EN: Dict = {
 export type TKey = keyof Dict;
 export const STRINGS = { DE, EN };
 
-export function translate(lang: 'DE' | 'EN', key: TKey, vars?: Record<string, string | number>): string {
-  let s: string = (STRINGS[lang] ?? EN)[key] ?? EN[key] ?? key;
+export function translate(lang: string, key: TKey, vars?: Record<string, string | number>): string {
+  let s: string = x(lang, key, EN[key]) ?? (STRINGS[lang as 'DE' | 'EN'] ?? EN)[key] ?? EN[key] ?? key;
   if (vars) for (const k of Object.keys(vars)) s = s.split('{' + k + '}').join(String(vars[k]));
   return s;
 }
@@ -101,7 +102,7 @@ export function useT() {
 }
 
 /** Fehlercodes aus addressbook.ts → Text */
-export function bookError(lang: 'DE' | 'EN', e: unknown): string {
+export function bookError(lang: string, e: unknown): string {
   const m = e instanceof Error ? e.message : String(e);
   if (m === 'NAME_EMPTY') return translate(lang, 'errNameEmpty');
   if (m === 'ADDRESS_INVALID') return translate(lang, 'errAddrInvalid');

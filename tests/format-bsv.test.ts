@@ -45,10 +45,10 @@ test('app.json: Anzeigename Kallubi Wallet; Package, Slug, Scheme, versionCode u
   const app = JSON.parse(fs.readFileSync(path.join(root, 'app.json'), 'utf8'));
   assert.equal(app.expo.name, 'Kallubi Wallet');
   assert.equal(app.expo.android.package, 'de.kallubi.wallet');
-  assert.equal(app.expo.android.versionCode, 10511); // 11.12.2026 Tastatur schliesst nach Handlungen (10510: App-Wechsel-Sperre + Sicherung): Version bleibt 1.0.4, Build-Nummer +1 (über 10509)
+  assert.equal(app.expo.android.versionCode, 10523); // 11.12.2026 Tastatur schliesst nach Handlungen (10510: App-Wechsel-Sperre + Sicherung): Version bleibt 1.0.4, Build-Nummer +1 (über 10509)
   assert.equal(app.expo.slug, 'kallubi-bsv-wallet');
   assert.equal(app.expo.scheme, 'kallubibsvwallet');
-  assert.equal(app.expo.version, '1.0.4');
+  assert.equal(app.expo.version, '1.0.5');
 });
 
 test('Sichtbare BSV-Anzeige nutzt formatBsvDisplay; Eingabefelder und CSV bleiben Punkt-Format', () => {

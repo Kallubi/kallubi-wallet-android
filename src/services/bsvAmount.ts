@@ -1,3 +1,4 @@
+import { decSep, groupInt } from '../i18n/locale';
 /** Launch-Fix 8.12.2026 (Befund C): nie mehr als alle BSV der Welt (21 Mio.) – wie Desktop und send.ts (MAX_MONEY_SATS). */
 export const MAX_BSV_SATS = 2_100_000_000_000_000;
 
@@ -27,11 +28,10 @@ export function formatBsvDisplay(sats: number, lang: string): string {
   if ((sats as unknown) == null || (sats as unknown) === '') return '—'; // fehlend nie als 0 zeigen
   const n = Math.trunc(Number(sats));
   if (!Number.isFinite(n)) return '—';
-  const de = /^de$/i.test(String(lang));
   const neg = n < 0;
   const a = Math.abs(n);
   const whole = Math.floor(a / 1e8);
   const frac = String(a % 1e8).padStart(8, '0');
-  const grouped = String(whole).replace(/\B(?=(\d{3})+(?!\d))/g, de ? '.' : ',');
-  return (neg ? '−' : '') + grouped + (de ? ',' : '.') + frac;
+  // i18n-105: Tausender- und Dezimaltrenner der gewählten Sprache (ganze Sats, keine Rundung)
+  return (neg ? '−' : '') + groupInt(String(whole), lang) + decSep(lang) + frac;
 }

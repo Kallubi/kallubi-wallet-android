@@ -3,7 +3,7 @@
  * Der öffentliche Schlüssel ist hier festgenagelt. Der private Schlüssel liegt offline außerhalb des Repos.
  */
 export const UPDATE_PUBKEY_HEX = '28af908d308ff87f03a6f7b00a325ef3f2a066493a80e0c6781cadf4e564215e';
-// Owner-OK B4 (3.12.): eigene Kallubi-Adresse statt *.r2.dev (r2.dev ist gedrosselt und nur für Tests gedacht).
+// Karl-OK B4 (3.12.): eigene Kallubi-Adresse statt *.r2.dev (r2.dev ist gedrosselt und nur für Tests gedacht).
 // MUSS vor dem Start live eingerichtet werden (Cloudflare R2 „Custom Domain“ auf den Bucket, DNS-Eintrag) – siehe Bericht.
 export const UPDATE_HOST = 'updates.kallubi-bsv-explorer.de';
 export const UPDATE_MANIFEST_URL = `https://${UPDATE_HOST}/update/android/latest.json`;

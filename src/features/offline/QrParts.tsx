@@ -8,7 +8,7 @@ import { Chip, ui } from '@/components/ui';
 import { FrameAssembler, KsError } from '@/vendor/kallubi-offline/kallubi-offline';
 import { ot } from './strings';
 
-type Lang = 'DE' | 'EN';
+type Lang = string; // i18n-105
 
 /** Animierter Mehrteil-QR: zeigt die Teile der Reihe nach, mit Fortschrittsbalken. Weiß auf Schwarz, hoher Kontrast (Kamera des alten Handys). */
 export function AnimatedQr({ frames, lang, size = 280, intervalMs = 700 }: { frames: string[]; lang: Lang; size?: number; intervalMs?: number }) {

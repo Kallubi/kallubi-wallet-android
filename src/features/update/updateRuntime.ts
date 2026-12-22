@@ -32,7 +32,7 @@ async function getBytes(url: string, max: number): Promise<Uint8Array> {
   const t = setTimeout(() => ctl.abort(), 20000);
   try {
     const r = await fetch(url, { signal: ctl.signal, cache: 'no-store', redirect: 'error' });
-    // Owner-OK B4: Server erreichbar, aber (noch) keine Datei → ehrliche Meldung statt „keine Verbindung“
+    // Karl-OK B4: Server erreichbar, aber (noch) keine Datei → ehrliche Meldung statt „keine Verbindung“
     if (r.status === 404) throw new UpdateError('UPDATE_NONE');
     if (!r.ok) throw new UpdateError('UPDATE_NETWORK');
     // r4 (Runde 3): zu große Antwort schon an der Kopfzeile abweisen (nicht erst nach dem Laden in den Speicher)

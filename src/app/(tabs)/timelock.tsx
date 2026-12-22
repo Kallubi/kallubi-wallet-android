@@ -20,6 +20,8 @@ import { bsvToSats } from '@/services/bsvAmount';
 import { newWalletId } from '@/services/importFile';
 import { LASTGOOD_MAX_MS } from '@/services/balanceStore';
 import { limitAmountInput } from '@/services/amountInput';
+import { amountMachine } from '@/services/amountInput';
+import { dateLocale } from '@/i18n/locale';
 
 const PRESET_KEY = { '1w': 'vtPreset1w', '1m': 'vtPreset1m', '3m': 'vtPreset3m', '6m': 'vtPreset6m', '1y': 'vtPreset1y' } as const;
 
@@ -58,7 +60,7 @@ export default function VaultScreen() {
     if (/^VAULT_/.test(m)) return errText(lang, e);
     return /Ungültiger Betrag/.test(m) ? R('vtErrAmt') : errText(lang, e);
   };
-  const persist = async (next: AppLock[]) => { await saveLocks(next); setAll(next); refreshMeta().catch(() => {}); };
+  const persist = async (next: AppLock[]) => { await saveLocks(next); setAll(next); refreshMeta(true).catch(() => {}); };
   const replace = (l: AppLock) => persist(all.map((x) => (x.id === l.id ? l : x)));
 
   const create = async () => {
@@ -67,7 +69,7 @@ export default function VaultScreen() {
     try {
       const unlockUnix = custom.trim() ? parseDateTimeInput(custom, customTime) : customTime.trim() ? null : unlockFromPreset(PRESETS.find((p) => p.id === preset)!.days);
       if (unlockUnix == null) throw new Error('VAULT_DATE');
-      const v = validateVault({ name, sats: bsvToSats(amount.trim().replace(',', '.')), unlockUnix, goalSats: goal.trim() ? bsvToSats(goal.trim().replace(',', '.')) : null }, free ?? 0);
+      const v = validateVault({ name, sats: bsvToSats(amountMachine(amount) ?? ''), unlockUnix, goalSats: goal.trim() ? bsvToSats(amountMachine(goal) ?? '') : null }, free ?? 0);
       await addLock({ id: newWalletId(), sats: v.sats, unlockUnix: v.unlockUnix, walletAddress: addr, createdAt: Date.now(), name: v.name, goalSats: v.goalSats });
       setName(''); setAmount(''); setGoal(''); setCustom(''); setCustomTime('');
       await reload();
@@ -97,7 +99,7 @@ export default function VaultScreen() {
             <Text style={s.amt}>{fmt(l.sats)} BSV</Text>
             {money.fiat(l.sats) ? <Text style={ui.hint}>{money.fiat(l.sats)}</Text> : null}
             <View style={s.bar}><View style={[s.barFill, { width: `${Math.round(tp * 100)}%` }]} /></View>
-            <Text style={ui.hint} testID="vault-countdown">{rem.done ? R('vtReady') : R('vtLeft', { d: rem.days, h: rem.hours, m: rem.minutes })} · {new Date(l.unlockUnix * 1000).toLocaleDateString()} {new Date(l.unlockUnix * 1000).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}</Text>
+            <Text style={ui.hint} testID="vault-countdown">{rem.done ? R('vtReady') : R('vtLeft', { d: rem.days, h: rem.hours, m: rem.minutes })} · {new Date(l.unlockUnix * 1000).toLocaleDateString(dateLocale(lang))} {new Date(l.unlockUnix * 1000).toLocaleTimeString(dateLocale(lang), { hour: '2-digit', minute: '2-digit' })}</Text>
             {gp != null ? (
               <>
                 <View style={s.bar}><View style={[s.barFill, { width: `${Math.round(gp * 100)}%`, backgroundColor: colors.ok }]} /></View>
@@ -119,7 +121,7 @@ export default function VaultScreen() {
                 <Field label={R('vtTopUpAmt')} value={topAmt} keyboardType="decimal-pad" onChangeText={(v) => setTopAmt((p) => limitAmountInput(v, 8, p, true))} />
                 <Btn title={R('vtTopUp')} disabled={!topAmt} onPress={async () => {
                   Keyboard.dismiss();
-                  try { setErr(null); await replace(topUp(l, bsvToSats(topAmt), free ?? 0)); setTopId(null); } catch (e) { setErr(errMsg(e)); }
+                  try { setErr(null); await replace(topUp(l, bsvToSats(amountMachine(topAmt) ?? ''), free ?? 0)); setTopId(null); } catch (e) { setErr(errMsg(e)); }
                 }} />
               </>
             ) : null}
@@ -148,7 +150,7 @@ export default function VaultScreen() {
       {history.length ? (
         <Card>
           {history.slice(0, 10).map((l) => (
-            <Text key={l.id} style={ui.hint}>✓ {l.name || R('vtTitle')} · {fmt(l.sats)} BSV · {l.releasedAt ? new Date(l.releasedAt).toLocaleDateString() : ''}</Text>
+            <Text key={l.id} style={ui.hint}>✓ {l.name || R('vtTitle')} · {fmt(l.sats)} BSV · {l.releasedAt ? new Date(l.releasedAt).toLocaleDateString(dateLocale(lang)) : ''}</Text>
           ))}
         </Card>
       ) : null}

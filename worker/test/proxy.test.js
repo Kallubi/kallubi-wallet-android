@@ -260,7 +260,7 @@ test('Exolix Status: normalisiert, Schluessel nie in der Antwort', async () => {
   assert.equal((await handle(req('/v1/exchange/status?provider=evil&id=' + ID), XENV, f)).status, 400);
 });
 
-test('Kauf funktioniert weiter ohne Exolix-Secret (ChangeNOW unabhaengig)', async () => {
+test('Kauf funktioniert weiter ohne Exolix-Secret (ChangeNOW allein)', async () => {
   reset();
   const f = fakeFetch(() => ({ status: 200, data: { minAmount: 0.0000187 } }));
   const j = await body(await handle(req('/v1/min-amount?from=btc&to=bsv'), { ...ENV, EXOLIX_ENABLED: '0' }, f));

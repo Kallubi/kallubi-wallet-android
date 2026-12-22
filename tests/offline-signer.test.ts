@@ -146,7 +146,7 @@ const fund = (): Utxo[] => [
 ];
 const TO = addressFromPubKeyHash(hash160(secp256k1.getPublicKey(sha256(new TextEncoder().encode('recipient')), true)));
 
-/** Prüft jeden Eingang mit dem Skript-Interpreter des BSV-SDK (Spend): echte Signatur-/Skript-Auswertung, unabhängig vom Protokollcode. */
+/** Prüft jeden Eingang mit dem Skript-Interpreter des BSV-SDK (Spend): echte Signatur-/Skript-Auswertung, getrennt vom Protokollcode. */
 function scriptsVerify(raw: string, utxos: Utxo[]): boolean {
   const tx = Transaction.fromHex(raw);
   return tx.inputs.every((inp, inputIndex) => {

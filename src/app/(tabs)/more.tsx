@@ -1,3 +1,4 @@
+import { EXTRA_LANGS, LANG_NAMES } from '@/locales/langs';
 import { SafeScroll } from '@/components/safe';
 import { offlineNetworkAllowed } from '@/services/offline/net';
 import { useEffect, useState } from 'react';
@@ -35,9 +36,11 @@ import { useObscuredTouchGuard } from '@/components/touchGuard';
 import { Ionicons } from '@expo/vector-icons';
 import { errText } from '@/i18n/errors';
 import { useR4 } from '@/components/useR4';
+import { lx, isExtraLang } from '@/i18n/lang';
+import { xl } from '@/locales/langs';
 
 export default function MoreScreen() {
-  const { session, lang, setLang, changePassword, revealSeed, addPathWallet, advanced, setAdvanced, autoLockMin, setAutoLockMin } = useWallet();
+  const { session, lang, setLang, changePassword, revealSeed, addPathWallet, advanced, setAdvanced, autoLockMin, setAutoLockMin, receive } = useWallet();
   const [gap, setGap] = useState(20);
   const [deepBusy, setDeepBusy] = useState(false);
   const [deepInfo, setDeepInfo] = useState<string | null>(null);
@@ -86,22 +89,20 @@ export default function MoreScreen() {
   if (seenKey !== sectionKey) { setSeenKey(sectionKey); setErr(null); setMsg(null); setFileMsg(null); setFileErr(null); setSeedErr(null); setImpErr(null); setImpMsg(null); }
   if (!session) return null;
   const de = lang === 'DE';
-  const sectionTitle = section ? SECTION_TITLE[section][de ? 0 : 1] : (de ? 'Mehr' : 'More');
+  const sectionTitle = section ? isExtraLang(lang) ? xl(lang, "more." + section + "T", SECTION_TITLE[section][1]) : SECTION_TITLE[section][de ? 0 : 1] : (lx(lang, "inline.more.01", ('Mehr'), ('More')));
   const backupOpen = session?.wallet.path !== 'wif' && session?.wallet.backupConfirmed !== true;
   const isWif = session.wallet.path === 'wif';
 
   // Fix 5: Datei prüfen (Felder, Adresse aus Seed neu berechnet), immer neue id, nichts überschreiben
   const importText = async (text: string) => {
     setImpMsg(null);
-    checkImportFile('wallet.json', undefined, undefined, text, de);
+    checkImportFile('wallet.json', undefined, undefined, text, lang);
     const existing = await loadWallets();
     // R3: Ableitung im Hintergrund (nativ/noble-async), Oberfläche bleibt bedienbar
     const { wallets: fresh, skipped } = await parseImportFileAsync(text, passwordGuess || pw, existing);
     for (const w of fresh) await upsertWallet(w as StoredWallet);
     setImpMsg(
-      de
-        ? `${fresh.length} Wallet(s) importiert${skipped ? `, ${skipped} schon vorhanden (übersprungen)` : ''}. Zum Benutzen: abmelden und neue Wallet wählen.`
-        : `${fresh.length} wallet(s) imported${skipped ? `, ${skipped} already present (skipped)` : ''}. To use: log out and pick the wallet.`
+      lx(lang, "inline.more.02", (`${fresh.length} Wallet(s) importiert${skipped ? `, ${skipped} schon vorhanden (übersprungen)` : ''}. Zum Benutzen: abmelden und neue Wallet wählen.`), (`${fresh.length} wallet(s) imported${skipped ? `, ${skipped} already present (skipped)` : ''}. To use: log out and pick the wallet.`))
     );
     setFileText('');
   };
@@ -114,9 +115,9 @@ export default function MoreScreen() {
       const list = await loadWallets();
       const body = backupBody(list, session.wallet.id);
       const r = await saveBackupToFolder(FileSystem.StorageAccessFramework as any, body, backupFileName(), FileSystem.EncodingType.UTF8);
-      if (r.status === 'cancelled') { setFileMsg(de ? 'Abgebrochen – es wurde nichts gespeichert.' : 'Cancelled – nothing was saved.'); return; }
-      setFileMsg(de ? `Gespeichert: ${r.name}. Die Datei ist verschlüsselt; du brauchst das Wallet-Passwort zum Wiederherstellen.` : `Saved: ${r.name}. The file is encrypted; you need the wallet password to restore it.`);
-    } catch (e) { setFileErr(saveErrorText(de, e)); }
+      if (r.status === 'cancelled') { setFileMsg(lx(lang, "inline.more.03", ('Abgebrochen – es wurde nichts gespeichert.'), ('Cancelled – nothing was saved.'))); return; }
+      setFileMsg(lx(lang, "inline.more.04", (`Gespeichert: ${r.name}. Die Datei ist verschlüsselt; du brauchst das Wallet-Passwort zum Wiederherstellen.`), (`Saved: ${r.name}. The file is encrypted; you need the wallet password to restore it.`)));
+    } catch (e) { setFileErr(saveErrorText(lang, e)); }
   };
   const shareFile = async () => {
     Keyboard.dismiss();
@@ -136,7 +137,7 @@ export default function MoreScreen() {
       await FileSystem.writeAsStringAsync(path, body, { encoding: FileSystem.EncodingType.UTF8 });
       await withSystemDialog('share', () => Sharing.shareAsync(path, { mimeType: 'application/json', dialogTitle: 'Kallubi wallet', UTI: 'public.json' }));
     } catch (e) {
-      setFileErr(de ? 'Teilen nicht möglich.' : 'Could not share.');
+      setFileErr(lx(lang, "inline.more.05", ('Teilen nicht möglich.'), ('Could not share.')));
     } finally {
       // r2: temporäre Kopie im Cache wieder entfernen
       await FileSystem.deleteAsync(path, { idempotent: true }).catch(() => {});
@@ -146,7 +147,7 @@ export default function MoreScreen() {
     Keyboard.dismiss();
     setImpErr(null); setImpMsg(null);
     try {
-      const picked = await pickImportFile(de);
+      const picked = await pickImportFile(lang);
       if (!picked) return;
       await importText(picked.text);
     } catch (e) { setImpErr(errText(lang, e)); }
@@ -162,20 +163,22 @@ export default function MoreScreen() {
   return (
     <SafeScroll wrapStyle={styles.wrap} testID="more">
       <Text style={styles.title} testID="more-title">{sectionTitle}</Text>
-      {section === null ? <MoreHub de={de} backupOpen={backupOpen} advancedOn={advanced} /> : null}
+      {section === null ? <MoreHub de={de} lang={lang} backupOpen={backupOpen} advancedOn={advanced} /> : null}
 
       {section === 'display' ? (
       <View style={styles.card} testID="settings-general">
-        <Text style={styles.kicker}>{de ? 'SPRACHE' : 'LANGUAGE'}</Text>
+        <Text style={styles.kicker}>{lx(lang, "inline.more.06", ('SPRACHE'), ('LANGUAGE'))}</Text>
         <View style={styles.langRow}>
           <Chip testID="set-lang-de" title="Deutsch" on={de} onPress={() => setLang('DE')} />
-          <Chip testID="set-lang-en" title="English" on={!de} onPress={() => setLang('EN')} />
+          <Chip testID="set-lang-en" title="English" on={lang === 'EN'} onPress={() => setLang('EN')} />
+          {/* i18n-105: additional languages, each in its own language */}
+          {EXTRA_LANGS.map((code) => <Chip key={code} testID={'set-lang-' + code} title={LANG_NAMES[code]} on={lang === code} onPress={() => setLang(code)} />)}
         </View>
       </View>
       ) : null}
       {section === 'advanced' ? (
       <View style={styles.card} testID="settings-advanced">
-        <Text style={styles.kicker}>{de ? 'ERWEITERTER MODUS' : 'ADVANCED MODE'}</Text>
+        <Text style={styles.kicker}>{lx(lang, "inline.more.07", ('ERWEITERTER MODUS'), ('ADVANCED MODE'))}</Text>
         <ToggleRow testID="set-advanced" title={translate(lang, 'advancedMode')} hint={translate(lang, 'advancedHint')} value={advanced} onChange={setAdvanced} />
       </View>
       ) : null}
@@ -184,7 +187,7 @@ export default function MoreScreen() {
 
 {section === 'security' ? (
       <View style={styles.card} testID="settings-security">
-        <Text style={styles.kicker}>{de ? 'SICHERHEIT' : 'SECURITY'}</Text>
+        <Text style={styles.kicker}>{lx(lang, "inline.more.08", ('SICHERHEIT'), ('SECURITY'))}</Text>
         <Text style={styles.label}>{translate(lang, 'autoLock')}</Text>
         <View style={styles.langRow}>
           {AUTO_LOCK_CHOICES.map((m) => (
@@ -194,25 +197,21 @@ export default function MoreScreen() {
         </View>
         <Text style={styles.hint}>{translate(lang, 'autoLockHint')}</Text>
         <Text style={styles.hint}>
-          {de
-            ? '• Screenshots und Bildschirmaufnahmen sind in der App gesperrt.\n• Kopierte Adressen werden nach 60 s aus der Zwischenablage gelöscht.\n• Seeds werden nie kopiert oder an einen Server geschickt.'
-            : '• Screenshots and screen recording are blocked in the app.\n• Copied addresses are removed from the clipboard after 60 s.\n• Seeds are never copied or sent to a server.'}
+          {lx(lang, "inline.more.09", ('• Screenshots und Bildschirmaufnahmen sind in der App gesperrt.\n• Kopierte Adressen werden nach 60 s aus der Zwischenablage gelöscht.\n• Seeds werden nie kopiert oder an einen Server geschickt.'), ('• Screenshots and screen recording are blocked in the app.\n• Copied addresses are removed from the clipboard after 60 s.\n• Seeds are never copied or sent to a server.'))}
         </Text>
       </View>
 ) : null}
 
       {section === 'advanced' && advanced ? (
       <View style={styles.card}>
-        <Text style={styles.kicker}>{de ? 'TIEFENSUCHE' : 'DEEP SCAN'}</Text>
+        <Text style={styles.kicker}>{lx(lang, "inline.more.10", ('TIEFENSUCHE'), ('DEEP SCAN'))}</Text>
         <Text style={styles.hint}>
-          {de
-            ? 'Sucht weitere benutzte Adressen dieses Seeds (Empfang + Wechselgeld). Standard: Abbruch nach 20 unbenutzten Adressen in Folge. Für alte Wallets mit vielen Adressen höher wählen. Fragt nur den Blockchain-Datendienst ab.'
-            : 'Finds more used addresses of this seed (receive + change). Default: stop after 20 unused in a row. Choose more for old wallets. Queries the blockchain data service only.'}
+          {lx(lang, "inline.more.11", ('Sucht weitere benutzte Adressen dieses Seeds (Empfang + Wechselgeld). Standard: Abbruch nach 20 unbenutzten Adressen in Folge. Für alte Wallets mit vielen Adressen höher wählen. Fragt nur den Blockchain-Datendienst ab.'), ('Finds more used addresses of this seed (receive + change). Default: stop after 20 unused in a row. Choose more for old wallets. Queries the blockchain data service only.'))}
         </Text>
         <View style={{ flexDirection: 'row', gap: 8, flexWrap: 'wrap' }}>
           {GAP_CHOICES.map((g) => (
             <Tap key={g} style={[styles.showBtn, gap === g && { borderColor: colors.gold }]} onPress={() => { setGap(g); setScanGap(g).catch(() => {}); }}>
-              <Text style={[styles.showBtnText, gap === g && { color: colors.gold }]}>{g === 20 ? (de ? '20 Standard' : '20 default') : String(g)}</Text>
+              <Text style={[styles.showBtnText, gap === g && { color: colors.gold }]}>{g === 20 ? (lx(lang, "inline.more.12", ('20 Standard'), ('20 default'))) : String(g)}</Text>
             </Tap>
           ))}
         </View>
@@ -221,33 +220,33 @@ export default function MoreScreen() {
           setErr(null); setDeepInfo(null); setDeepHits([]);
           const base = accountBaseFromPath(session.wallet.path);
           if (!base) {
-            setErr(de ? 'Für diese Wallet (Kallubi-Modus / Schlüssel / Einzelpfad) gibt es keine weiteren Adressen.' : 'This wallet type has no further addresses.');
+            setErr(lx(lang, "inline.more.13", ('Für diese Wallet (Kallubi-Modus / Schlüssel / Einzelpfad) gibt es keine weiteren Adressen.'), ('This wallet type has no further addresses.')));
             return;
           }
           setDeepBusy(true);
           try {
-            const hits = await scanAccount(session.mnemonic, session.passphrase, base, gap, Math.max(GAP_LIMIT_CHANGE, gap), (n) => setDeepInfo((de ? 'Geprüft: ' : 'Checked: ') + n));
+            const hits = await scanAccount(session.mnemonic, session.passphrase, base, gap, Math.max(GAP_LIMIT_CHANGE, gap), (n) => setDeepInfo((lx(lang, "inline.more.14", ('Geprüft: '), ('Checked: '))) + n));
             setDeepHits(hits);
-            setDeepInfo(de ? `${hits.length} benutzte Adressen gefunden (Suchtiefe ${gap}, Konto ${base})` : `${hits.length} used addresses found (depth ${gap}, account ${base})`);
+            setDeepInfo(lx(lang, "inline.more.15", (`${hits.length} benutzte Adressen gefunden (Suchtiefe ${gap}, Konto ${base})`), (`${hits.length} used addresses found (depth ${gap}, account ${base})`)));
           } catch (e) {
-            setErr((de ? 'Tiefensuche fehlgeschlagen: ' : 'Deep scan failed: ') + (errText(lang, e)));
+            setErr((lx(lang, "inline.more.16", ('Tiefensuche fehlgeschlagen: '), ('Deep scan failed: '))) + (errText(lang, e)));
           } finally {
             setDeepBusy(false);
           }
         }}>
-          <Text style={styles.goldText}>{deepBusy ? (de ? 'Suche läuft…' : 'Scanning…') : (de ? 'Tiefensuche starten' : 'Start deep scan')}</Text>
+          <Text style={styles.goldText}>{deepBusy ? (lx(lang, "inline.more.17", ('Suche läuft…'), ('Scanning…'))) : (lx(lang, "inline.more.18", ('Tiefensuche starten'), ('Start deep scan')))}</Text>
         </Tap>
         {deepInfo ? <Text style={styles.hint}>{deepInfo}</Text> : null}
         {err ? <Text style={styles.err}>{err}</Text> : null}
         {msg ? <Text style={styles.ok}>{msg}</Text> : null}
         {deepHits.length ? (
-          <TextInput spellCheck={false} autoComplete="off" importantForAutofill="no" style={styles.input} value={deepPw} onChangeText={setDeepPw} secureTextEntry placeholder={de ? 'Passwort (zum Hinzufügen)' : 'Password (to add)'} placeholderTextColor={colors.muted} />
+          <TextInput spellCheck={false} autoComplete="off" importantForAutofill="no" style={styles.input} value={deepPw} onChangeText={setDeepPw} secureTextEntry placeholder={lx(lang, "inline.more.19", ('Passwort (zum Hinzufügen)'), ('Password (to add)'))} placeholderTextColor={colors.muted} />
         ) : null}
         {deepHits.map((h) => (
           <View key={h.path} style={{ gap: 4 }}>
             <Text style={styles.hint}>
-              {h.path} · {h.sats == null ? (de ? 'Saldo unbekannt' : 'balance unknown') : `${h.sats} sats`} · {h.txCount ?? 0} TX
-              {h.address === session.wallet.address ? (de ? ' · (diese Wallet)' : ' · (this wallet)') : ''}
+              {h.path} · {h.sats == null ? (lx(lang, "inline.more.20", ('Saldo unbekannt'), ('balance unknown'))) : `${h.sats} sats`} · {h.txCount ?? 0} TX
+              {h.address === session.wallet.address ? (lx(lang, "inline.more.21", (' · (diese Wallet)'), (' · (this wallet)'))) : receive?.rotating && h.address === receive.address ? (lx(lang, "inline.more.22", (' · (aktuelle Empfangsadresse)'), (' · (current receive address)'))) : ''}
             </Text>
             <Text selectable style={styles.hint}>{h.address}</Text>
             {h.address !== session.wallet.address ? (
@@ -255,10 +254,10 @@ export default function MoreScreen() {
                 setErr(null); setMsg(null);
                 try {
                   await addPathWallet(h.path, deepPw);
-                  setMsg(de ? `Als eigene Wallet gespeichert: ${h.path}. Zum Benutzen abmelden und auswählen.` : `Saved as wallet: ${h.path}. Log out and select it to use.`);
+                  setMsg(lx(lang, "inline.more.23", (`Als eigene Wallet gespeichert: ${h.path}. Zum Benutzen abmelden und auswählen.`), (`Saved as wallet: ${h.path}. Log out and select it to use.`)));
                 } catch (e) { setErr(errText(lang, e)); }
               })}>
-                <Text style={styles.showBtnText}>{de ? 'Als Wallet hinzufügen' : 'Add as wallet'}</Text>
+                <Text style={styles.showBtnText}>{lx(lang, "inline.more.24", ('Als Wallet hinzufügen'), ('Add as wallet'))}</Text>
               </Tap>
             ) : null}
           </View>
@@ -292,7 +291,7 @@ export default function MoreScreen() {
             <View style={bs.sep} />
             <Text style={bs.subTitle}>{isWif ? R('bsShowKeyTitle') : R('bsShowTitle')}</Text>
             <Text style={styles.hint}>{R('bsShowSub')}</Text>
-            <Text style={styles.label}>{de ? 'Wallet-Passwort' : 'Wallet password'}</Text>
+            <Text style={styles.label}>{lx(lang, "inline.more.25", ('Wallet-Passwort'), ('Wallet password'))}</Text>
             <View style={styles.pwRow}>
               <TextInput spellCheck={false} autoComplete="off" importantForAutofill="no"
                 testID="reveal-pw"
@@ -306,7 +305,7 @@ export default function MoreScreen() {
               />
               <Tap style={[styles.showBtn, bs.showBtn]} onPress={() => setShowPw((v) => !v)} accessibilityRole="button">
                 <Text style={styles.showBtnText}>
-                  {showPw ? (de ? 'Verbergen' : 'Hide') : de ? 'Anzeigen' : 'Show'}
+                  {showPw ? (lx(lang, "inline.more.26", ('Verbergen'), ('Hide'))) : lx(lang, "inline.more.27", ('Anzeigen'), ('Show'))}
                 </Text>
               </Tap>
             </View>
@@ -328,16 +327,14 @@ export default function MoreScreen() {
               })}
             >
               {kdfBusy === 'reveal' ? <ActivityIndicator color={backupOpen ? colors.gold : colors.onGold} /> : <Text style={backupOpen ? bs.ghostText : styles.goldText}>
-                {isWif ? R('bsShowKey') : de ? (words ? words.trim().split(/\s+/).length + ' Wörter anzeigen' : 'Wörter anzeigen') : (words ? 'Show ' + words.trim().split(/\s+/).length + ' words' : 'Show seed words')}
+                {isWif ? R('bsShowKey') : isExtraLang(lang) ? (words ? xl(lang, 'inline.showNWords', 'Show {n} words').split('{n}').join(String(words.trim().split(/\s+/).length)) : xl(lang, 'inline.showSeedWords', 'Show seed words')) : de ? (words ? words.trim().split(/\s+/).length + ' Wörter anzeigen' : 'Wörter anzeigen') : (words ? 'Show ' + words.trim().split(/\s+/).length + ' words' : 'Show seed words')}
               </Text>}
             </Tap>
             {seedErr ? <Text style={styles.err} testID="reveal-err">{seedErr}</Text> : null}
             {words ? (
               <>
                 <Notice kind="danger">
-                  {de
-                    ? 'Niemand darf zusehen. Kein Screenshot, kein Foto. Wird nach 60 s automatisch verborgen.'
-                    : 'Nobody may watch. No screenshot, no photo. Hidden automatically after 60 s.'}
+                  {lx(lang, "inline.more.28", ('Niemand darf zusehen. Kein Screenshot, kein Foto. Wird nach 60 s automatisch verborgen.'), ('Nobody may watch. No screenshot, no photo. Hidden automatically after 60 s.'))}
                 </Notice>
                 {/* r2: nicht markierbar (kein Kopieren), Raster wie bei der Sicherung */}
                 {isWif ? (
@@ -346,7 +343,7 @@ export default function MoreScreen() {
                   <SeedWords words={words.trim().split(/\s+/)} testID="reveal-words" />
                 )}
                 <Tap style={[styles.showBtn, bs.showBtn]} onPress={() => setWords(null)} accessibilityRole="button">
-                  <Text style={[styles.showBtnText, { textAlign: 'center' }]}>{isWif ? R('bsHideKey') : de ? 'Wörter verbergen' : 'Hide words'}</Text>
+                  <Text style={[styles.showBtnText, { textAlign: 'center' }]}>{isWif ? R('bsHideKey') : lx(lang, "inline.more.29", ('Wörter verbergen'), ('Hide words'))}</Text>
                 </Tap>
               </>
             ) : null}
@@ -408,9 +405,9 @@ export default function MoreScreen() {
 {section === 'security' ? (
       <View style={styles.card}>
         <Text style={styles.kicker}>
-          {de ? 'PASSWORT ÄNDERN' : 'CHANGE PASSWORD'}
+          {lx(lang, "inline.more.30", ('PASSWORT ÄNDERN'), ('CHANGE PASSWORD'))}
         </Text>
-        <Text style={styles.label}>{de ? 'Altes Passwort' : 'Old password'}</Text>
+        <Text style={styles.label}>{lx(lang, "inline.more.31", ('Altes Passwort'), ('Old password'))}</Text>
         <View style={styles.pwRow}>
           <TextInput spellCheck={false} autoComplete="off" importantForAutofill="no"
             style={[styles.input, { flex: 1 }]}
@@ -423,12 +420,12 @@ export default function MoreScreen() {
           />
           <Tap style={styles.showBtn} onPress={() => setShowOld((v) => !v)}>
             <Text style={styles.showBtnText}>
-              {showOld ? (de ? 'Verbergen' : 'Hide') : de ? 'Anzeigen' : 'Show'}
+              {showOld ? (lx(lang, "inline.more.26", ('Verbergen'), ('Hide'))) : lx(lang, "inline.more.27", ('Anzeigen'), ('Show'))}
             </Text>
           </Tap>
         </View>
-        <Text style={styles.label}>{de ? 'Neues Passwort' : 'New password'}</Text>
-        <PasswordHint pw={newPw} de={de} />
+        <Text style={styles.label}>{lx(lang, "inline.more.32", ('Neues Passwort'), ('New password'))}</Text>
+        <PasswordHint pw={newPw} de={de} lang={lang} />
         <View style={styles.pwRow}>
           <TextInput spellCheck={false} autoComplete="off" importantForAutofill="no"
             style={[styles.input, { flex: 1 }]}
@@ -441,7 +438,7 @@ export default function MoreScreen() {
           />
           <Tap style={styles.showBtn} onPress={() => setShowNew((v) => !v)}>
             <Text style={styles.showBtnText}>
-              {showNew ? (de ? 'Verbergen' : 'Hide') : de ? 'Anzeigen' : 'Show'}
+              {showNew ? (lx(lang, "inline.more.26", ('Verbergen'), ('Hide'))) : lx(lang, "inline.more.27", ('Anzeigen'), ('Show'))}
             </Text>
           </Tap>
         </View>
@@ -454,7 +451,7 @@ export default function MoreScreen() {
             setMsg(null);
             try {
               await changePassword(oldPw, newPw);
-              setMsg(de ? 'Passwort geändert' : 'Password changed');
+              setMsg(lx(lang, "inline.more.33", ('Passwort geändert'), ('Password changed')));
               setOldPw('');
               setNewPw('');
             } catch (e) {
@@ -463,7 +460,7 @@ export default function MoreScreen() {
           })}
         >
           {kdfBusy === 'chpw' ? <ActivityIndicator color={colors.onGold} /> : <Text style={styles.goldText}>
-            {de ? 'Passwort ändern' : 'Change password'}
+            {lx(lang, "inline.more.34", ('Passwort ändern'), ('Change password'))}
           </Text>}
         </Tap>
       </View>
@@ -543,8 +540,8 @@ const SECTION_TITLE: Record<SettingsSection, [string, string]> = {
   about: ['Über Kallubi & Updates', 'About Kallubi & updates'],
 };
 
-type HubRow = { id: string; icon: string; de: [string, string]; en: [string, string]; href: string; badge?: boolean };
-function MoreHub({ de, backupOpen, advancedOn }: { de: boolean; backupOpen: boolean; advancedOn: boolean }) {
+type HubRow = { id: string; icon: string; de: [string, string]; en: [string, string]; href: string; badge?: boolean; dKey?: string };
+function MoreHub({ de, lang, backupOpen, advancedOn }: { de: boolean; lang: string; backupOpen: boolean; advancedOn: boolean }) {
   const router = useRouter();
   const groups: { de: string; en: string; rows: HubRow[] }[] = [
     { de: 'FUNKTIONEN', en: 'FEATURES', rows: [
@@ -556,7 +553,7 @@ function MoreHub({ de, backupOpen, advancedOn }: { de: boolean; backupOpen: bool
       { id: 'security', icon: 'shield-checkmark-outline', de: ['Sicherheit', 'PIN, Fingerabdruck, Auto-Sperre, Passwort'], en: ['Security', 'PIN, fingerprint, auto-lock, password'], href: '/(tabs)/more?s=security' },
       { id: 'backup', icon: 'document-lock-outline', de: ['Sicherung', 'Seed-Wörter, Wallet-Datei speichern/importieren'], en: ['Backup', 'Seed words, save/import wallet file'], href: '/(tabs)/more?s=backup', badge: backupOpen },
       { id: 'display', icon: 'color-palette-outline', de: ['Anzeige', 'Sprache, Hell/Dunkel, Währung, Privat-Modus'], en: ['Display', 'Language, light/dark, currency, privacy mode'], href: '/(tabs)/more?s=display' },
-      { id: 'advanced', icon: 'options-outline', de: ['Erweitert', advancedOn ? 'Erweiterter Modus an' : 'Erweiterter Modus aus'], en: ['Advanced', advancedOn ? 'Advanced mode on' : 'Advanced mode off'], href: '/(tabs)/more?s=advanced' },
+      { id: 'advanced', icon: 'options-outline', de: ['Erweitert', advancedOn ? 'Erweiterter Modus an' : 'Erweiterter Modus aus'], en: ['Advanced', advancedOn ? 'Advanced mode on' : 'Advanced mode off'], href: '/(tabs)/more?s=advanced', dKey: advancedOn ? 'more.advancedDOn' : 'more.advancedDOff' },
     ] },
     { de: 'INFO', en: 'INFO', rows: [
       { id: 'support', icon: 'help-buoy-outline', de: ['Hilfe & Support', 'Antwort meist innerhalb von 24 h'], en: ['Help & support', 'Usually answered within 24 h'], href: '/support' },
@@ -568,16 +565,16 @@ function MoreHub({ de, backupOpen, advancedOn }: { de: boolean; backupOpen: bool
     <View style={{ gap: 16 }} testID="more-hub">
       {groups.map((g) => (
         <View key={g.de} style={{ gap: 6 }}>
-          <Text style={hub.group}>{de ? g.de : g.en}</Text>
+          <Text style={hub.group}>{isExtraLang(lang) ? xl(lang, HUB_GROUP[g.en] ?? '', g.en) : de ? g.de : g.en}</Text>
           <View style={hub.box}>
             {g.rows.map((r, i) => (
-              <Tap key={r.id} testID={'more-' + r.id} onPress={() => router.push(r.href as any)} accessibilityRole="button" accessibilityLabel={(de ? r.de : r.en).join(', ') + (r.badge ? (de ? ' – offen' : ' – to do') : '')} style={[hub.row, i > 0 && hub.rowSep]}>
+              <Tap key={r.id} testID={'more-' + r.id} onPress={() => router.push(r.href as any)} accessibilityRole="button" accessibilityLabel={hubRow(lang, r).join(', ') + (r.badge ? (isExtraLang(lang) ? xl(lang, 'inline.more.35', ' – to do') : de ? ' – offen' : ' – to do') : '')} style={[hub.row, i > 0 && hub.rowSep]}>
                 <Ionicons name={r.icon as any} size={22} color={colors.goldText} />
                 <View style={{ flex: 1 }}>
-                  <Text style={hub.rowTitle}>{(de ? r.de : r.en)[0]}</Text>
-                  <Text style={hub.rowSub} numberOfLines={2}>{(de ? r.de : r.en)[1]}</Text>
+                  <Text style={hub.rowTitle}>{hubRow(lang, r)[0]}</Text>
+                  <Text style={hub.rowSub} numberOfLines={4}>{hubRow(lang, r)[1]}</Text>
                 </View>
-                {r.badge ? <View style={hub.badge}><Text style={hub.badgeText}>{de ? 'Offen' : 'To do'}</Text></View> : null}
+                {r.badge ? <View style={hub.badge}><Text style={hub.badgeText}>{lx(lang, "inline.more.36", ('Offen'), ('To do'))}</Text></View> : null}
                 <Ionicons name="chevron-forward" size={18} color={colors.dim} />
               </Tap>
             ))}
@@ -629,3 +626,14 @@ const bs = themed(() => StyleSheet.create({
   showBtn: { minHeight: 48, justifyContent: 'center', alignItems: 'center' },
   linkBtn: { minHeight: 44, justifyContent: 'center', alignSelf: 'flex-start' },
 }));
+
+// i18n-105: hub texts of the "More" screen in the additional languages
+const HUB_GROUP: Record<string, string> = { FEATURES: 'more.grpFeatures', SETTINGS: 'more.grpSettings', INFO: 'more.grpInfo' };
+function hubRow(lang: string, r: { id: string; de: [string, string]; en: [string, string]; dKey?: string }): [string, string] {
+  if (isExtraLang(lang)) {
+    const t = xl(lang, 'more.' + r.id + 'T', r.en[0]);
+    const d = r.en[1] == null ? r.en[1] : xl(lang, r.dKey ?? 'more.' + r.id + 'D', r.en[1]);
+    return [t, d];
+  }
+  return lang === 'DE' ? r.de : r.en;
+}

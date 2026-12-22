@@ -54,7 +54,7 @@ function otherNet(): Net {
 }
 
 
-/* R3 (Owner-OK 3.12.): Datei-Import rechnet die Schlüssel-Ableitung jetzt im Hintergrund (wie Sicherung/Entsperren).
+/* R3 (Karl-OK 3.12.): Datei-Import rechnet die Schlüssel-Ableitung jetzt im Hintergrund (wie Sicherung/Entsperren).
    Die Prüf-Logik steht nur EINMAL (Generator); sync (Tests) und async (App) führen dieselben Schritte aus. */
 type KdfReq =
   | { op: 'dec'; payload: string; pw: string }

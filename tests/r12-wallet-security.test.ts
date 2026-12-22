@@ -47,7 +47,7 @@ test('R12 Seed: Quelle ist CSPRNG (Mnemonic.fromRandom / getRandomValues), kein 
   assert.doesNotMatch(rnd, /Math\.random/);
 });
 
-test('R12 Seed: 12- und 24-Wörter, BIP39-Prüfsumme, unabhängig, Wiederherstellung, falsche Wörter abgelehnt', () => {
+test('R12 Seed: 12- und 24-Wörter, BIP39-Prüfsumme, zweiter Rechenweg, Wiederherstellung, falsche Wörter abgelehnt', () => {
   const seen = new Set<string>();
   for (const n of [12, 24] as const) {
     const a = createMnemonic(n);
@@ -177,7 +177,7 @@ test('R12 Update: Signatur, Rollback, gefälschte Metadaten, niedrigerer version
   assert.equal(U.checkFreshness(newer, Date.parse(newer), Date.parse(old)), Date.parse(newer));
   assert.throws(() => U.checkFreshness(old, Date.parse(newer), Date.parse(newer)), /UPDATE_ROLLBACK/);
   assert.equal(U.isAllowedApkUrl('https://evil.example/x.apk', UPDATE_HOST), false);
-  assert.equal(UPDATE_HOST, 'updates.kallubi-bsv-explorer.de'); // Owner-OK B4
+  assert.equal(UPDATE_HOST, 'updates.kallubi-bsv-explorer.de'); // Karl-OK B4
 });
 
 test('R12 Egress: jeder Host in App-Quellen steht auf der Allowlist', () => {

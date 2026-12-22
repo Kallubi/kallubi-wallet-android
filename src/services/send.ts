@@ -467,9 +467,9 @@ async function sendBsvLocked(
       ...(changeIndex != null ? [{ scriptHex: new P2PKH().lock(changeAddr).toHex(), sats: change }] : []),
     ],
   })
-  // Prüfung 2026-11: jede Signatur unabhängig gegen eigenen (geprüften) Betrag + eigenes Sperrskript prüfen (BIP143/FORKID, 0x41)
+  // Prüfung 2026-11: jede Signatur separat gegen eigenen (geprüften) Betrag + eigenes Sperrskript prüfen (BIP143/FORKID, 0x41)
   verifySignedInputs(rawHex, selected.map((u) => ({ satoshis: u.value, lockingScriptHex: new P2PKH().lock(u.address).toHex() })))
-  // r4 (Runde 4): der Wechselgeld-Ausgang muss an die UNABHÄNGIG neu aus dem Seed abgeleitete Adresse gehen (und nicht an einen Empfänger)
+  // r4 (Runde 4): der Wechselgeld-Ausgang muss an die SEPARAT neu aus dem Seed abgeleitete Adresse gehen (und nicht an einen Empfänger)
   if (changeSel) {
     verifyChangeOutput(rawHex, { rederive: rederiveAddress(ctx), path: changeSel.path, address: changeSel.address, recipientCount: recipients.length, changeSats: change })
   }

@@ -1,5 +1,5 @@
 /**
- * R3 (Punkt 9, Owner: „manche Knöpfe reagieren langsamer als andere“): EIN Tipp-Baustein für alle eigenen Knöpfe.
+ * R3 (Punkt 9, Karl: „manche Knöpfe reagieren langsamer als andere“): EIN Tipp-Baustein für alle eigenen Knöpfe.
  * Vorher hatten viele Knöpfe (Startseite, Mehr, Senden, Verlauf …) keinen gedrückten Zustand – der Tipp kam an,
  * aber man sah nichts, bis die Arbeit fertig war. Jetzt: sofort beim ersten Kontakt (pressIn) sichtbar gedrückt,
  * Tippfläche mindestens ~44 px (hitSlop), Bedienung zählt für die Auto-Sperre. Eigene Stil-Funktionen bleiben erhalten.

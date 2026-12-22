@@ -1,6 +1,6 @@
 #!/bin/bash
 # Prüft, dass das in Gradle geladene Bouncy-Castle-JAR genau das feste, geprüfte ist (SHA-256 aus security/BC-JAR.sha256).
-# 1.84 (Owner-OK 3.12.2026): SHA-1 2d5651789941d2f8ae9b8771f23356de6b61e96b und SHA-256 = Maven Central;
+# 1.84 (Karl-OK 3.12.2026): SHA-1 2d5651789941d2f8ae9b8771f23356de6b61e96b und SHA-256 = Maven Central;
 # PGP-Signatur gültig, Schlüssel 7B12 1B76 A7ED 6CE6 E60A D517 84E9 13A8 E3A7 48C0 („Legion of the Bouncy Castle … Maven Repository Artifact Signer“).
 set -e
 cd "$(dirname "$0")/.."

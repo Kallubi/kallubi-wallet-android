@@ -1,3 +1,4 @@
+import { x } from '@/i18n/lang';
 /** r2: Texte für Tauschen (Wortlaut aus Desktop r4, für Handy angepasst). */
 const DE = {
   swSub: 'BSV kaufen (und – falls freigeschaltet – verkaufen) · über Drittanbieter',
@@ -11,7 +12,7 @@ const DE = {
   swMemoCopy: 'Memo kopieren', swRefundMemoHint: 'Für {c} bitte eine eigene Wallet-Adresse angeben, die KEIN Memo/Tag braucht (keine Börsen-Adresse) – sonst kann eine Rückerstattung verloren gehen.',
   swAmtOut: 'Betrag, den du sendest (BSV)', swAmtIn: 'Betrag, den du sendest ({c})',
   swDest: 'Deine {c}-Adresse (dort bekommst du das Geld)', swRefundOwn: 'Rückerstattung (falls der Tausch scheitert): an deine eigene BSV-Adresse',
-  swPayout: 'Du bekommst BSV an (deine Wallet, fest eingestellt)', swRefund: 'Deine {c}-Adresse für eine Rückerstattung (Pflichtfeld)',
+  swPayout: 'Du bekommst BSV an (deine aktuelle Empfangsadresse)', swRefund: 'Deine {c}-Adresse für eine Rückerstattung (Pflichtfeld)',
   swAgree: 'Mir ist klar: ChangeNOW ist ein fremder Anbieter. Es gelten dessen Bedingungen (Identitätsprüfung KYC/AML ist möglich).',
   swCreate: 'Tausch anlegen', swEstimate: 'SCHÄTZUNG',
   swYouSend: 'Du sendest', swYouGet: 'Du bekommst (ca.)', swMin: 'Mindestbetrag', swTime: 'Erwartete Dauer',
@@ -58,7 +59,7 @@ const EN: D = {
   swMemoCopy: 'Copy memo', swRefundMemoHint: 'For {c} please enter an address of your own wallet that needs NO memo/tag (not an exchange address) – otherwise a refund can be lost.',
   swAmtOut: 'Amount you send (BSV)', swAmtIn: 'Amount you send ({c})',
   swDest: 'Your {c} address (you receive the money here)', swRefundOwn: 'Refund (if the swap fails): to your own BSV address',
-  swPayout: 'You receive BSV at (your wallet, fixed)', swRefund: 'Your {c} address for a refund (required)',
+  swPayout: 'You receive BSV at (your current receive address)', swRefund: 'Your {c} address for a refund (required)',
   swAgree: 'I understand that ChangeNOW is a third-party service and its terms apply (identity checks KYC/AML are possible).',
   swCreate: 'Create swap', swEstimate: 'ESTIMATE',
   swYouSend: 'You send', swYouGet: 'You get (approx.)', swMin: 'Minimum', swTime: 'Expected time',
@@ -93,12 +94,12 @@ const EN: D = {
   swLoading: 'Connecting to the swap server…',
 };
 export type SwKey = keyof D;
-export function sw(lang: 'DE' | 'EN', k: SwKey, v?: Record<string, string | number>): string {
-  let s: string = (lang === 'DE' ? DE : EN)[k] ?? EN[k];
+export function sw(lang: string, k: SwKey, v?: Record<string, string | number>): string {
+  let s: string = x(lang, k, EN[k]) ?? (lang === 'DE' ? DE : EN)[k] ?? EN[k];
   if (v) for (const x of Object.keys(v)) s = s.split('{' + x + '}').join(String(v[x]));
   return s;
 }
-export function swStatus(lang: 'DE' | 'EN', st: string): string {
+export function swStatus(lang: string, st: string): string {
   const k = ('swSt_' + st) as SwKey;
-  return (lang === 'DE' ? DE : EN)[k] ?? sw(lang, 'swSt_unknown');
+  return x(lang, k, (EN as Record<string, string>)[k]) ?? (lang === 'DE' ? DE : EN)[k] ?? sw(lang, 'swSt_unknown');
 }

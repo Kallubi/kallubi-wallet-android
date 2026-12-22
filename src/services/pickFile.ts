@@ -13,7 +13,7 @@ export { checkImportFile, IMPORT_MAX_BYTES };
 
 export type PickedFile = { name: string; text: string } | null;
 
-export async function pickImportFile(de: boolean): Promise<PickedFile> {
+export async function pickImportFile(de: boolean | string): Promise<PickedFile> {
   // 1.0.4: Android-Dateidialog löst keine App-Wechsel-Sperre aus
   const res = await withSystemDialog('file-picker', () => DocumentPicker.getDocumentAsync({
     type: Platform.OS === 'web' ? ['application/json', '.json', 'text/plain'] : '*/*',

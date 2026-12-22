@@ -1,3 +1,5 @@
+import { isExtraLang, type Lang } from '@/i18n/lang';
+import { xl, EXTRA_LANGS, LANG_NAMES } from '@/locales/langs';
 import { offlineNetworkAllowed } from '@/services/offline/net';
 import { useEffect, useRef, useState } from 'react';
 import {
@@ -32,12 +34,18 @@ import {
 } from '@/services/bio';
 import { errText } from '@/i18n/errors';
 import { offlineEnabled, testnetEnabled } from '@/config/features';
+import { Ionicons } from '@expo/vector-icons';
 import { Logo } from '@/components/Logo';
 import { SafeScroll, useKbAnchor } from '@/components/safe';
 import { PinPad } from '@/components/PinPad';
 import { useObscuredTouchGuard } from '@/components/touchGuard';
 import { useR4 } from '@/components/useR4';
 import { pin as pinStore } from '@/services/pin';
+import { lx } from '@/i18n/lang';
+
+// Start screen language picker (15.12.): all 12 languages, names in their own language
+const START_LANGS: string[] = ['DE', 'EN', ...EXTRA_LANGS];
+const langName = (code: string) => LANG_NAMES[code] || code;
 
 export default function UnlockScreen() {
   useObscuredTouchGuard();
@@ -69,6 +77,7 @@ export default function UnlockScreen() {
 
   const [mode, setMode] = useState<'list' | 'new' | 'seed' | 'key'>('list');
   const [pick, setPick] = useState<'none' | 'mode' | 'path'>('none');
+  const [langOpen, setLangOpen] = useState(false);
   const [pw2, setPw2] = useState('');
   const [seedLen, setSeedLen] = useState<12 | 24>(12);
   const [keyText, setKeyText] = useState('');
@@ -103,7 +112,7 @@ export default function UnlockScreen() {
   const [confirmDel, setConfirmDel] = useState(false);
 
   const de = lang === 'DE';
-  const t = de
+  const t0 = de
     ? {
         sub: 'Lokal verschlüsselte Wallets',
         netLabel: 'Netzwerk',
@@ -156,6 +165,8 @@ export default function UnlockScreen() {
         bioOff: 'Disable biometrics for this wallet',
         bioDone: 'Biometrics enabled for this wallet',
       };
+  // i18n-105: additional languages by key (start.*), English if missing
+  const t = isExtraLang(lang) ? (Object.fromEntries(Object.entries(t0).map(([k, v]) => [k, xl(lang, 'start.' + k, v)])) as typeof t0) : t0;
 
   useEffect(() => {
     getScanGap().then(setGap).catch(() => {});
@@ -196,6 +207,21 @@ export default function UnlockScreen() {
     const t = setTimeout(() => homeScroll.current?.scrollToEnd({ animated: true }), 150);
     return () => clearTimeout(t);
   }, [selected, hasPin, usePw]);
+  // 15.12. (Karl): nach dem Antippen einer Wallet Passwort-Feld, „Entsperren“ und „Löschen“ ohne eigenes Scrollen zeigen
+  const pickedWallet = useRef(false);
+  useEffect(() => {
+    if (!pickedWallet.current || !selected || mode !== 'list') return;
+    const ts = [150, 450, 900].map((ms) => setTimeout(() => homeScroll.current?.scrollToEnd({ animated: true }), ms));
+    const done = setTimeout(() => { pickedWallet.current = false; }, 1000);
+    return () => { ts.forEach(clearTimeout); clearTimeout(done); };
+  }, [selected, hasPin, usePw, mode]);
+  // 14.12. (Emulator 360×640 dp): nach dem Sperren beim Verlassen der App lag das Passwort-Feld samt „Entsperren“ unter dem
+  // Bildschirmrand. Beim Sperr-Hinweis deshalb bis zum Ende scrollen, damit Feld und Knopf ohne Suchen sichtbar sind.
+  useEffect(() => {
+    if (!relockedId || selected !== relockedId) return;
+    const ts = [150, 500].map((ms) => setTimeout(() => homeScroll.current?.scrollToEnd({ animated: false }), ms));
+    return () => ts.forEach(clearTimeout);
+  }, [relockedId, selected, hasPin, usePw]);
 
   // r4: Ein noch nicht gespeicherter neuer Seed (samt Passwort) bleibt nicht im Speicher, wenn die App länger im Hintergrund war.
   const hasPending = pendingNew != null;
@@ -224,7 +250,7 @@ export default function UnlockScreen() {
     return (
       <SafeScroll wrapStyle={styles.wrap}>
         <Text style={styles.kicker}>BACKUP</Text>
-        <Text style={styles.title}>{de ? `Schreib die ${lastCreatedWords.split(' ').length} Wörter auf` : `Write down these ${lastCreatedWords.split(' ').length} words`}</Text>
+        <Text style={styles.title}>{lx(lang, "inline.index.01", (`Schreib die ${lastCreatedWords.split(' ').length} Wörter auf`), (`Write down these ${lastCreatedWords.split(' ').length} words`))}</Text>
         <Text style={styles.words}>
           {lastCreatedWords}
         </Text>
@@ -299,16 +325,16 @@ export default function UnlockScreen() {
   };
 
   const doUnlockPassword = async () => {
-    if (!selected) throw new Error(de ? 'Wallet wählen' : 'Select wallet');
+    if (!selected) throw new Error(lx(lang, "inline.index.02", ('Wallet wählen'), ('Select wallet')));
     if (!password || password.length < 6) {
-      throw new Error(de ? 'Passwort eingeben (min. 6)' : 'Enter password (min. 6)');
+      throw new Error(lx(lang, "inline.index.03", ('Passwort eingeben (min. 6)'), ('Enter password (min. 6)')));
     }
     // r4 (Runde 3): ERST entsperren (Passwortprüfung mit Bremse), dann ggf. Biometrie neu einrichten – sonst wäre die Passwortprüfung davor ungebremst
     await unlock(selected, password);
     // Biometrie nach Fingerabdruck-Änderung / altem Speicherformat neu einrichten
     if (bioHw && ((await needsBioReenroll(selected)) || (await hasLegacyBio(selected)))) {
       try {
-        await enableBio(selected, password, de ? 'Biometrie neu einrichten' : 'Re-enroll biometrics');
+        await enableBio(selected, password, lx(lang, "inline.index.04", ('Biometrie neu einrichten'), ('Re-enroll biometrics')));
         setBioOnSelected(true);
       } catch {
         /* abgebrochen: Biometrie bleibt aus, Passwort-Login geht trotzdem */
@@ -337,20 +363,18 @@ export default function UnlockScreen() {
   };
 
   const doUnlockBio = async () => {
-    if (!selected) throw new Error(de ? 'Wallet wählen' : 'Select wallet');
+    if (!selected) throw new Error(lx(lang, "inline.index.02", ('Wallet wählen'), ('Select wallet')));
     const r = await unlockWithBio(
       selected,
-      de ? 'Kallubi entsperren' : 'Unlock Kallubi'
+      lx(lang, "inline.index.05", ('Kallubi entsperren'), ('Unlock Kallubi'))
     );
     if (r.status === 'invalidated') {
       throw new Error(
-        de
-          ? 'Fingerabdrücke wurden geändert. Bitte einmal mit Passwort entsperren – die Biometrie wird danach neu eingerichtet.'
-          : 'Biometrics changed. Please unlock once with your password – biometrics will be re-enrolled.'
+        lx(lang, "inline.index.06", ('Fingerabdrücke wurden geändert. Bitte einmal mit Passwort entsperren – die Biometrie wird danach neu eingerichtet.'), ('Biometrics changed. Please unlock once with your password – biometrics will be re-enrolled.'))
       );
     }
     if (r.status !== 'ok') {
-      throw new Error(de ? 'Biometrie abgebrochen' : 'Biometrics cancelled');
+      throw new Error(lx(lang, "inline.index.07", ('Biometrie abgebrochen'), ('Biometrics cancelled')));
     }
     await unlock(selected, r.password);
   };
@@ -358,19 +382,17 @@ export default function UnlockScreen() {
   const doEnableBio = async () => {
     if (!selected || !password || password.length < 6) {
       throw new Error(
-        de
-          ? 'Wallet wählen und Passwort eingeben (min. 6)'
-          : 'Select wallet and password (min. 6)'
+        lx(lang, "inline.index.08", ('Wallet wählen und Passwort eingeben (min. 6)'), ('Select wallet and password (min. 6)'))
       );
     }
     const w = wallets.find((x) => x.id === selected);
-    if (!w) throw new Error(de ? 'Wallet nicht gefunden' : 'Wallet not found');
+    if (!w) throw new Error(lx(lang, "inline.index.09", ('Wallet nicht gefunden'), ('Wallet not found')));
     // Passwort prüfen OHNE Session → keine Übersicht im Hintergrund
     await checkPassword(w.id, password); // r4 (Runde 3): mit Bremse + Datensatz-Prüfung (wirft bei falschem Passwort)
     await enableBio(
       selected,
       password,
-      de ? 'Biometrie bestätigen' : 'Confirm biometrics'
+      lx(lang, "inline.index.10", ('Biometrie bestätigen'), ('Confirm biometrics'))
     );
     setBioOnSelected(true);
     setPassword('');
@@ -411,16 +433,23 @@ export default function UnlockScreen() {
       {network === 'test' ? <Text testID="net-test-hint" style={styles.testHint}>{t.testHint}</Text> : null}
       {offlineNetworkAllowed(network) && offlineEnabled() ? (
         <Tap testID="open-offline" accessibilityRole="button" style={styles.offlineLink} onPress={() => { Keyboard.dismiss(); router.push('/offline'); }}>
-          <Text style={styles.offlineLinkText}>{de ? '📴 Offline senden mit Signer (Beta)' : '📴 Offline sending with signer (beta)'}</Text>
+          <Text style={styles.offlineLinkText}>{lx(lang, "inline.index.11", ('📴 Offline senden mit Signer (Beta)'), ('📴 Offline sending with signer (beta)'))}</Text>
         </Tap>
       ) : null}
-      <View style={styles.langRow}>
-        <Tap style={[styles.langBtn, !de && styles.langOn]} onPress={() => setLang('EN')}>
-          <Text style={[styles.langText, !de && styles.langTextOn]}>EN</Text>
+      {/* 15.12.: one button showing the current language; tapping opens the 12 languages in the same look as the derivation picker (restore). The choice is saved through setLang. */}
+      <View style={styles.langPick}>
+        <Tap testID="start-lang-btn" style={[styles.input, styles.langPickBtn]} accessibilityRole="button" accessibilityState={{ expanded: langOpen }} onPress={() => { Keyboard.dismiss(); setLangOpen((v) => !v); }}>
+          <Ionicons name="globe-outline" size={18} color={colors.gold} /><Text style={styles.langPickText}>{langName(lang) + (langOpen ? '  ▴' : '  ▾')}</Text>
         </Tap>
-        <Tap style={[styles.langBtn, de && styles.langOn]} onPress={() => setLang('DE')}>
-          <Text style={[styles.langText, de && styles.langTextOn]}>DE</Text>
-        </Tap>
+        {langOpen ? (
+          <View testID="start-lang-list" style={styles.langPickList}>
+            {START_LANGS.map((code) => (
+              <Tap key={code} testID={'start-lang-' + code} style={[styles.walletItem, lang === code && styles.walletOn]} accessibilityRole="button" accessibilityState={{ selected: lang === code }} onPress={() => { setLang(code as Lang); setLangOpen(false); }}>
+                <Text style={styles.walletName}>{(lang === code ? '✓ ' : '') + langName(code)}</Text>
+              </Tap>
+            ))}
+          </View>
+        ) : null}
       </View>
 
       {mode === 'list' && (
@@ -431,7 +460,7 @@ export default function UnlockScreen() {
           ) : null}
           {wallets.length === 0 ? (
             <Text style={styles.muted}>
-              {de ? 'Noch keine Wallet.' : 'No wallet yet.'}
+              {lx(lang, "inline.index.12", ('Noch keine Wallet.'), ('No wallet yet.'))}
             </Text>
           ) : (
             wallets.map((w) => (
@@ -441,6 +470,7 @@ export default function UnlockScreen() {
                 testID={'wallet-' + w.id}
                 onPress={() => {
                   setConfirmDel(false);
+                  pickedWallet.current = true;
                   setSelected(w.id);
                   setPassword('');
                   setErr(null);
@@ -540,22 +570,20 @@ export default function UnlockScreen() {
                   <Text style={styles.danger}>{t.del}</Text>
                 </Tap>
               ) : (
-              <Notice kind="danger" title={de ? 'Wallet von diesem Handy löschen?' : 'Delete wallet from this phone?'}>
+              <Notice kind="danger" title={lx(lang, "inline.index.13", ('Wallet von diesem Handy löschen?'), ('Delete wallet from this phone?'))}>
                 <Text style={{ color: colors.text, fontSize: 13, lineHeight: 19 }}>
-                  {de
-                    ? 'Ohne deine Seed-Wörter ist das Geld danach weg. Zum Bestätigen oben das Passwort eingeben.'
-                    : 'Without your seed words the money is gone afterwards. Enter the password above to confirm.'}
+                  {lx(lang, "inline.index.14", ('Ohne deine Seed-Wörter ist das Geld danach weg. Zum Bestätigen oben das Passwort eingeben.'), ('Without your seed words the money is gone afterwards. Enter the password above to confirm.'))}
                 </Text>
                 <View style={styles.row}>
                   <Tap style={styles.ghost} onPress={() => setConfirmDel(false)}>
-                    <Text style={styles.ghostText}>{de ? 'Abbrechen' : 'Cancel'}</Text>
+                    <Text style={styles.ghostText}>{lx(lang, "inline.index.15", ('Abbrechen'), ('Cancel'))}</Text>
                   </Tap>
               <Tap
                 style={styles.ghost}
                 testID="wallet-delete-confirm"
                 onPress={() =>
                   run(async () => {
-                    if (!password || password.length < 6) throw new Error(de ? 'Passwort eingeben' : 'Enter password');
+                    if (!password || password.length < 6) throw new Error(lx(lang, "inline.index.16", ('Passwort eingeben'), ('Enter password')));
                     if (selected) {
                       const w = wallets.find((x) => x.id === selected);
                       if (w) await checkPassword(w.id, password);
@@ -599,7 +627,7 @@ export default function UnlockScreen() {
               onPress={() => { Keyboard.dismiss(); router.push('/restore'); }}
             >
               {/* R3 (Punkt 8): feste Zeilen „Wallet“ / „wiederherstellen“ – passt ein Wort nicht, wird die Schrift kleiner statt mitten im Wort zu trennen (Emulator zeigte „wiede/rherstellen“) */}
-              <Text style={styles.ghostText} numberOfLines={2} adjustsFontSizeToFit minimumFontScale={0.7} textBreakStrategy="balanced">{de ? 'Wallet\nwiederherstellen' : 'Restore\nwallet'}</Text>
+              <Text style={styles.ghostText} numberOfLines={2} adjustsFontSizeToFit minimumFontScale={0.7} textBreakStrategy="balanced">{lx(lang, "inline.index.17", ('Wallet\nwiederherstellen'), ('Restore\nwallet'))}</Text>
             </Tap>
           </View>
         </View>
@@ -617,7 +645,7 @@ export default function UnlockScreen() {
             style={styles.input}
             value={name}
             onChangeText={setName}
-            placeholder={de ? 'z. B. Meine Wallet (optional)' : 'e.g. My wallet (optional)'}
+            placeholder={lx(lang, "inline.index.18", ('z. B. Meine Wallet (optional)'), ('e.g. My wallet (optional)'))}
             maxLength={40}
             placeholderTextColor={colors.dim}
           />
@@ -631,7 +659,7 @@ export default function UnlockScreen() {
               onChangeText={setPassword}
               autoCapitalize="none"
               autoCorrect={false}
-              placeholder={de ? 'min. 12 Zeichen' : 'min. 12 characters'}
+              placeholder={lx(lang, "inline.index.19", ('min. 12 Zeichen'), ('min. 12 characters'))}
               placeholderTextColor={colors.dim}
             />
             <Tap
@@ -654,18 +682,16 @@ export default function UnlockScreen() {
           />
             </>
           ) : null}
-          <Text style={styles.label}>{de ? 'Seed-Länge' : 'Seed length'}</Text>
+          <Text style={styles.label}>{lx(lang, "inline.index.20", ('Seed-Länge'), ('Seed length'))}</Text>
           <View style={styles.feeRow}>
             <Tap style={[styles.chip, seedLen===12 && styles.chipOn]} onPress={() => setSeedLen(12)}><Text style={[styles.chipText, seedLen===12 && styles.chipTextOn]}>12</Text></Tap>
             <Tap style={[styles.chip, seedLen===24 && styles.chipOn]} onPress={() => setSeedLen(24)}><Text style={[styles.chipText, seedLen===24 && styles.chipTextOn]}>24</Text></Tap>
           </View>
-          <PasswordHint pw={password} de={de} />
-          <Text style={styles.label}>{de ? 'Passwort bestätigen' : 'Confirm password'}</Text>
+          <PasswordHint pw={password} de={de} lang={lang} />
+          <Text style={styles.label}>{lx(lang, "inline.index.21", ('Passwort bestätigen'), ('Confirm password'))}</Text>
           <TextInput spellCheck={false} autoComplete="off" importantForAutofill="no" testID="new-password2" onFocus={scrollFormEnd} style={styles.input} secureTextEntry value={pw2} onChangeText={setPw2} placeholderTextColor={colors.muted} />
           <Text style={styles.meta}>
-            {de
-              ? 'Das Passwort schützt die Wallet nur auf diesem Handy. Wiederherstellen kannst du sie nur mit den Seed-Wörtern (nächster Schritt).'
-              : 'The password only protects the wallet on this phone. You can only restore it with the seed words (next step).'}
+            {lx(lang, "inline.index.22", ('Das Passwort schützt die Wallet nur auf diesem Handy. Wiederherstellen kannst du sie nur mit den Seed-Wörtern (nächster Schritt).'), ('The password only protects the wallet on this phone. You can only restore it with the seed words (next step).'))}
           </Text>
           <Tap
             ref={aCreate}
@@ -674,10 +700,10 @@ export default function UnlockScreen() {
             testID="new-create"
             onPress={() =>
               run(async () => {
-                if (pwLength(password) < MIN_PASSWORD) throw new Error(de ? 'Passwort min. 12 Zeichen' : 'Password min. 12 characters');
-                if (password !== pw2) throw new Error(de ? 'Passwörter verschieden' : 'Passwords differ');
+                if (pwLength(password) < MIN_PASSWORD) throw new Error(lx(lang, "inline.index.23", ('Passwort min. 12 Zeichen'), ('Password min. 12 characters')));
+                if (password !== pw2) throw new Error(lx(lang, "inline.index.24", ('Passwörter verschieden'), ('Passwords differ')));
                 // r22: Passphrase mit Leerzeichen am Rand VOR dem Seed-Schritt ablehnen (gleiche Regel wie Desktop; vorher still gekürzt)
-                if (hasEdgeSpace(passphrase)) throw new Error(de ? 'Die Passphrase darf nicht mit einem Leerzeichen beginnen oder enden.' : 'The passphrase must not start or end with a space.');
+                if (hasEdgeSpace(passphrase)) throw new Error(lx(lang, "inline.index.25", ('Die Passphrase darf nicht mit einem Leerzeichen beginnen oder enden.'), ('The passphrase must not start or end with a space.')));
                 // r2: Seed nur erzeugen – gespeichert wird erst nach der Kontrolle
                 setPendingNew({ name, password, passphrase, mnemonic: prepareMnemonic(seedLen) });
               })
@@ -703,7 +729,7 @@ export default function UnlockScreen() {
             style={styles.input}
             value={name}
             onChangeText={setName}
-            placeholder={de ? 'z. B. Meine Wallet (optional)' : 'e.g. My wallet (optional)'}
+            placeholder={lx(lang, "inline.index.18", ('z. B. Meine Wallet (optional)'), ('e.g. My wallet (optional)'))}
             maxLength={40}
             placeholderTextColor={colors.dim}
           />
@@ -749,25 +775,25 @@ export default function UnlockScreen() {
           <ToggleRow
             testID="import-advanced"
             title={translate(lang, 'advancedMode')}
-            hint={advanced ? undefined : (de ? 'Aus: Ableitung (BIP44 / Kallubi) wird beim Import automatisch erkannt.' : 'Off: derivation (BIP44 / Kallubi) is detected automatically on import.')}
+            hint={advanced ? undefined : (lx(lang, "inline.index.26", ('Aus: Ableitung (BIP44 / Kallubi) wird beim Import automatisch erkannt.'), ('Off: derivation (BIP44 / Kallubi) is detected automatically on import.')))}
             value={advanced}
             onChange={setAdvanced}
           />
           {advanced ? (
           <>
-          <Text style={styles.label}>{de ? 'Ableitung' : 'Derivation'}</Text>
+          <Text style={styles.label}>{lx(lang, "inline.index.27", ('Ableitung'), ('Derivation'))}</Text>
           <Tap style={styles.input} onPress={() => { Keyboard.dismiss(); setPick(pick === 'mode' ? 'none' : 'mode'); }}>
-            <Text style={{ color: colors.text }}>{path === 'kallubi' ? 'Kallubi (original)' : (de ? 'HD-Pfad' : 'HD path')}</Text>
+            <Text style={{ color: colors.text }}>{path === 'kallubi' ? 'Kallubi (original)' : (lx(lang, "inline.index.28", ('HD-Pfad'), ('HD path')))}</Text>
           </Tap>
           {pick === 'mode' ? (
             <View>
               <Tap style={styles.walletItem} onPress={() => { setPath('kallubi'); setPick('none'); }}><Text style={styles.walletName}>Kallubi (original)</Text></Tap>
-              <Tap style={styles.walletItem} onPress={() => { setPath("m/44'/0'/0'/0/0"); setPick('none'); }}><Text style={styles.walletName}>{de ? 'HD-Pfad' : 'HD path'}</Text></Tap>
+              <Tap style={styles.walletItem} onPress={() => { setPath("m/44'/0'/0'/0/0"); setPick('none'); }}><Text style={styles.walletName}>{lx(lang, "inline.index.28", ('HD-Pfad'), ('HD path'))}</Text></Tap>
             </View>
           ) : null}
-          <Text style={styles.label}>{de ? 'Pfad' : 'Path'}</Text>
+          <Text style={styles.label}>{lx(lang, "inline.index.29", ('Pfad'), ('Path'))}</Text>
           <Tap style={styles.input} onPress={() => { Keyboard.dismiss(); if (path !== 'kallubi') setPick(pick === 'path' ? 'none' : 'path'); }}>
-            <Text style={{ color: colors.text }}>{path === 'kallubi' ? 'Kallubi (original)' : (customOn ? ((de ? 'Eigener Pfad' : 'Custom') + ' · ' + path) : ((PATH_PRESETS.find((x) => x.path === path)?.label || 'Custom') + ' · ' + path))}</Text>
+            <Text style={{ color: colors.text }}>{path === 'kallubi' ? 'Kallubi (original)' : (customOn ? ((lx(lang, "inline.index.30", ('Eigener Pfad'), ('Custom'))) + ' · ' + path) : ((PATH_PRESETS.find((x) => x.path === path)?.label || 'Custom') + ' · ' + path))}</Text>
           </Tap>
           {customOn && path !== 'kallubi' ? (
             <TextInput spellCheck={false} autoComplete="off" importantForAutofill="no"
@@ -788,22 +814,22 @@ export default function UnlockScreen() {
                 </Tap>
               ))}
               <Tap style={styles.walletItem} onPress={() => { setCustomOn(true); setPath(customPath); setPick('none'); }}>
-                <Text style={styles.walletName}>{de ? 'Eigener Pfad…' : 'Custom…'}</Text>
+                <Text style={styles.walletName}>{lx(lang, "inline.index.31", ('Eigener Pfad…'), ('Custom…'))}</Text>
               </Tap>
             </View>
           ) : null}
           </>
           ) : null}
-          <PasswordHint pw={password} de={de} />
-          <Text style={styles.label}>{de ? 'Passwort bestätigen' : 'Confirm password'}</Text>
+          <PasswordHint pw={password} de={de} lang={lang} />
+          <Text style={styles.label}>{lx(lang, "inline.index.21", ('Passwort bestätigen'), ('Confirm password'))}</Text>
           <TextInput spellCheck={false} autoComplete="off" importantForAutofill="no" testID="import-password2" style={styles.input} secureTextEntry value={pw2} onChangeText={setPw2} placeholderTextColor={colors.muted} />
           {advanced ? (
           <>
-          <Text style={styles.label}>{de ? 'Suchtiefe (Gap-Limit)' : 'Search depth (gap limit)'}</Text>
+          <Text style={styles.label}>{lx(lang, "inline.index.32", ('Suchtiefe (Gap-Limit)'), ('Search depth (gap limit)'))}</Text>
           <View style={styles.feeRow}>
             {GAP_CHOICES.map((g) => (
               <Tap key={g} style={[styles.chip, gap === g && styles.chipOn]} onPress={() => { setGap(g); setScanGap(g).catch(() => {}); }}>
-                <Text style={[styles.chipText, gap === g && styles.chipTextOn]}>{g === 20 ? (de ? '20 Standard' : '20 default') : String(g)}</Text>
+                <Text style={[styles.chipText, gap === g && styles.chipTextOn]}>{g === 20 ? (lx(lang, "inline.more.12", ('20 Standard'), ('20 default'))) : String(g)}</Text>
               </Tap>
             ))}
           </View>
@@ -812,33 +838,33 @@ export default function UnlockScreen() {
               Keyboard.dismiss();
               setScanning(true); setErr(null); setScanInfo(null);
               try {
-                if (!validateMnemonic(seed)) throw new Error(de ? 'Ungültige Wörter' : 'Invalid words');
+                if (!validateMnemonic(seed)) throw new Error(lx(lang, "inline.index.33", ('Ungültige Wörter'), ('Invalid words')));
                 const list = await scanMode1(seed, passphrase);
                 setHits(list);
                 const best = pickBestPath(list.filter((h) => (h.txCount ?? 0) > 0));
                 if (best) setPath(best.path);
-                setScanInfo(de ? `${list.filter((h) => (h.txCount ?? 0) > 0).length} benutzte Pfade gefunden` : `${list.filter((h) => (h.txCount ?? 0) > 0).length} used paths found`);
-              } catch (e) { setErr((de ? 'Scan fehlgeschlagen: ' : 'Scan failed: ') + (errText(lang, e))); }
+                setScanInfo(lx(lang, "inline.index.34", (`${list.filter((h) => (h.txCount ?? 0) > 0).length} benutzte Pfade gefunden`), (`${list.filter((h) => (h.txCount ?? 0) > 0).length} used paths found`)));
+              } catch (e) { setErr((lx(lang, "inline.index.35", ('Scan fehlgeschlagen: '), ('Scan failed: '))) + (errText(lang, e))); }
               finally { setScanning(false); }
-            }}><Text style={styles.ghostText}>{de ? 'Auto-Scan' : 'Auto-Scan paths'}</Text></Tap>
+            }}><Text style={styles.ghostText}>{lx(lang, "inline.index.36", ('Auto-Scan'), ('Auto-Scan paths'))}</Text></Tap>
             <Tap style={styles.ghostFull} disabled={scanning} onPress={async () => {
               Keyboard.dismiss();
               setScanning(true); setErr(null); setScanInfo(null);
               try {
-                if (!validateMnemonic(seed)) throw new Error(de ? 'Ungültige Wörter' : 'Invalid words');
+                if (!validateMnemonic(seed)) throw new Error(lx(lang, "inline.index.33", ('Ungültige Wörter'), ('Invalid words')));
                 const preset = path === 'kallubi' ? 'kallubi' : PATH_PRESETS.find((x) => x.path === path)?.id || 'centi';
-                const list = await scanHd(seed, passphrase, preset, gap, (n) => setScanInfo((de ? 'Geprüft: ' : 'Checked: ') + n));
+                const list = await scanHd(seed, passphrase, preset, gap, (n) => setScanInfo((lx(lang, "inline.more.14", ('Geprüft: '), ('Checked: '))) + n));
                 setHits(list);
                 const best = pickBestPath(list);
                 if (best) setPath(best.path);
-                setScanInfo(de ? `${list.length} benutzte Adressen gefunden (Suchtiefe ${gap})` : `${list.length} used addresses found (depth ${gap})`);
-              } catch (e) { setErr((de ? 'Scan fehlgeschlagen: ' : 'Scan failed: ') + (errText(lang, e))); }
+                setScanInfo(lx(lang, "inline.index.37", (`${list.length} benutzte Adressen gefunden (Suchtiefe ${gap})`), (`${list.length} used addresses found (depth ${gap})`)));
+              } catch (e) { setErr((lx(lang, "inline.index.35", ('Scan fehlgeschlagen: '), ('Scan failed: '))) + (errText(lang, e))); }
               finally { setScanning(false); }
             }}><Text style={styles.ghostText}>Scan HD</Text></Tap>
             <Text style={{ color: colors.muted, fontSize: 12, lineHeight: 17, width: '100%' }}>
               {scanning
-                ? (scanInfo ?? (de ? 'Scanne…' : 'Scanning…'))
-                : scanInfo ?? (de ? 'Scan HD sucht bis zu einer Lücke von ' + gap + ' unbenutzten Adressen (Empfang + Wechselgeld).' : 'Scan HD searches until ' + gap + ' unused addresses in a row (receive + change).')}
+                ? (scanInfo ?? (lx(lang, "inline.index.38", ('Scanne…'), ('Scanning…'))))
+                : scanInfo ?? (lx(lang, "inline.index.39", ('Scan HD sucht bis zu einer Lücke von ' + gap + ' unbenutzten Adressen (Empfang + Wechselgeld).'), ('Scan HD searches until ' + gap + ' unused addresses in a row (receive + change).')))}
             </Text>
           </View>
           </>
@@ -852,8 +878,8 @@ export default function UnlockScreen() {
               <Text style={styles.walletName}>
                 {h.path}
                 {h.sats == null
-                  ? (h.txCount ?? 0) > 0 ? (de ? ' · Saldo unbekannt' : ' · balance unknown') : ''
-                  : h.sats > 0 ? ` · ${h.sats} sats` : (h.txCount ?? 0) > 0 ? (de ? ' · 0 sats (benutzt)' : ' · 0 sats (used)') : ''}
+                  ? (h.txCount ?? 0) > 0 ? (lx(lang, "inline.index.40", (' · Saldo unbekannt'), (' · balance unknown'))) : ''
+                  : h.sats > 0 ? ` · ${h.sats} sats` : (h.txCount ?? 0) > 0 ? (lx(lang, "inline.index.41", (' · 0 sats (benutzt)'), (' · 0 sats (used)'))) : ''}
               </Text>
               <Text style={styles.walletAddr}>{h.address}</Text>
             </Tap>
@@ -866,9 +892,9 @@ export default function UnlockScreen() {
             onPress={() =>
               run(() =>
                 (async () => {
-                  if (pwLength(password) < MIN_PASSWORD) throw new Error(de ? 'Passwort min. 12 Zeichen' : 'Password min. 12 characters');
-                  if (password !== pw2) throw new Error(de ? 'Passwörter verschieden' : 'Passwords differ');
-                  if (!validateMnemonic(seed)) throw new Error(de ? 'Ungültige Seed-Wörter' : 'Invalid seed words');
+                  if (pwLength(password) < MIN_PASSWORD) throw new Error(lx(lang, "inline.index.23", ('Passwort min. 12 Zeichen'), ('Password min. 12 characters')));
+                  if (password !== pw2) throw new Error(lx(lang, "inline.index.24", ('Passwörter verschieden'), ('Passwords differ')));
+                  if (!validateMnemonic(seed)) throw new Error(lx(lang, "inline.index.42", ('Ungültige Seed-Wörter'), ('Invalid seed words')));
                   // Automatische Erkennung BIP44 vs. Kallubi, wenn der Nutzer nichts selbst gewählt hat
                   const key = `${seed.trim()}|${passphrase}`;
                   if (!pathTouched && autoChecked !== key) {
@@ -878,9 +904,7 @@ export default function UnlockScreen() {
                       r = await detectDerivation(seed, passphrase, gap);
                     } catch (e) {
                       throw new Error(
-                        de
-                          ? 'Prüfung von BIP44/Kallubi fehlgeschlagen (Netzwerk). Nochmal "Importieren" drücken = Import mit dem angezeigten Pfad.'
-                          : 'BIP44/Kallubi check failed (network). Press "Import" again to import with the shown path.'
+                        lx(lang, "inline.index.43", ('Prüfung von BIP44/Kallubi fehlgeschlagen (Netzwerk). Nochmal "Importieren" drücken = Import mit dem angezeigten Pfad.'), ('BIP44/Kallubi check failed (network). Press "Import" again to import with the shown path.'))
                       );
                     }
                     if (r.hits.length >= 2) {
@@ -889,7 +913,9 @@ export default function UnlockScreen() {
                       if (best) setPathRaw(best.path);
                       setPathTouched(true);
                       throw new Error(
-                        de
+                        isExtraLang(lang)
+                          ? xl(lang, 'inline.severalUsed', 'Several used addresses found. Pick one in the list and press "Import" again; import the others the same way afterwards.')
+                          : de
                           ? (r.choice === 'both' ? 'BIP44 UND Kallubi-Modus haben Verlauf/Guthaben. ' : 'Mehrere benutzte Adressen gefunden. ') +
                             'Bitte eine Adresse in der Liste wählen und erneut "Importieren" drücken. Die anderen kannst du danach genauso zusätzlich importieren.'
                           : 'Several used addresses found. Pick one in the list and press "Import" again; import the others the same way afterwards.'
@@ -917,24 +943,24 @@ export default function UnlockScreen() {
       {mode === 'key' && (
         <View style={styles.card}>
           <Tap onPress={() => { Keyboard.dismiss(); setMode('list'); }}><Text style={styles.back}>{t.back}</Text></Tap>
-          <Text style={styles.label}>{de ? 'AUS SCHLÜSSEL' : 'FROM KEY'}</Text>
-          <Text style={styles.muted}>{de ? 'Ein Schlüssel, eine Adresse. Kein Seed, kein Pfad-Scan.' : 'One key, one address. No seed, no path scan.'}</Text>
+          <Text style={styles.label}>{lx(lang, "inline.index.44", ('AUS SCHLÜSSEL'), ('FROM KEY'))}</Text>
+          <Text style={styles.muted}>{lx(lang, "inline.index.45", ('Ein Schlüssel, eine Adresse. Kein Seed, kein Pfad-Scan.'), ('One key, one address. No seed, no path scan.'))}</Text>
           <Text style={styles.label}>{t.name}</Text>
-          <TextInput spellCheck={false} autoComplete="off" importantForAutofill="no" style={styles.input} value={name} onChangeText={setName} placeholder={de ? 'z. B. Meine Wallet (optional)' : 'e.g. My wallet (optional)'} maxLength={40} placeholderTextColor={colors.dim} />
+          <TextInput spellCheck={false} autoComplete="off" importantForAutofill="no" style={styles.input} value={name} onChangeText={setName} placeholder={lx(lang, "inline.index.18", ('z. B. Meine Wallet (optional)'), ('e.g. My wallet (optional)'))} maxLength={40} placeholderTextColor={colors.dim} />
           <Text style={styles.label}>WIF / 64-hex</Text>
           <TextInput spellCheck={false} autoComplete="off" importantForAutofill="no" style={styles.input} value={keyText} onChangeText={setKeyText} autoCapitalize="none" autoCorrect={false} placeholderTextColor={colors.muted} />
           <Text style={styles.label}>{t.pw}</Text>
           <TextInput spellCheck={false} autoComplete="off" importantForAutofill="no" style={styles.input} secureTextEntry value={password} onChangeText={setPassword} placeholderTextColor={colors.muted} />
-          <PasswordHint pw={password} de={de} />
-          <Text style={styles.label}>{de ? 'Passwort bestätigen' : 'Confirm password'}</Text>
+          <PasswordHint pw={password} de={de} lang={lang} />
+          <Text style={styles.label}>{lx(lang, "inline.index.21", ('Passwort bestätigen'), ('Confirm password'))}</Text>
           <TextInput spellCheck={false} autoComplete="off" importantForAutofill="no" style={styles.input} secureTextEntry value={pw2} onChangeText={setPw2} placeholderTextColor={colors.muted} />
           <Tap style={styles.gold} onPress={() => run(async () => {
-            if (pwLength(password) < MIN_PASSWORD) throw new Error(de ? 'Passwort min. 12 Zeichen' : 'Password min. 12 characters');
-            if (password !== pw2) throw new Error(de ? 'Passwörter verschieden' : 'Passwords differ');
+            if (pwLength(password) < MIN_PASSWORD) throw new Error(lx(lang, "inline.index.23", ('Passwort min. 12 Zeichen'), ('Password min. 12 characters')));
+            if (password !== pw2) throw new Error(lx(lang, "inline.index.24", ('Passwörter verschieden'), ('Passwords differ')));
             await importKey(name, keyText, password);
             setMode('list');
           })}>
-            <Text style={styles.goldText}>{de ? 'Schlüssel importieren' : 'Import key'}</Text>
+            <Text style={styles.goldText}>{lx(lang, "inline.index.46", ('Schlüssel importieren'), ('Import key'))}</Text>
           </Tap>
         </View>
       )}
@@ -953,7 +979,12 @@ const styles = themed(() => StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
+  langPick: { alignItems: 'center', marginTop: 10, marginBottom: 6, gap: 6 },
+  langPickBtn: { minWidth: 200, flexDirection: 'row', justifyContent: 'center', alignItems: 'center', gap: 8, paddingVertical: 10 },
+  langPickText: { color: colors.text, fontWeight: '700' },
+  langPickList: { alignSelf: 'stretch', gap: 6 },
   langRow: { flexDirection: 'row', gap: 8, justifyContent: 'center', marginTop: 10, marginBottom: 6 },
+  langRowWrap: { flexWrap: 'wrap' },
   langBtn: {
     borderWidth: 1,
     borderColor: colors.cardBorder,

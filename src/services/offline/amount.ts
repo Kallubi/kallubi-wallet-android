@@ -1,6 +1,8 @@
+import { amountMachine } from '../amountInput';
 /** Exakte Betragseingabe (BSV, Punkt oder Komma, höchstens 8 Nachkommastellen) → Satoshis als bigint; null bei Ungültigem. Keine Fließkomma-Rechnung. */
 export function parseBsvAmount(text: string): bigint | null {
-  const t = String(text ?? '').trim().replace(',', '.');
+  const t = amountMachine(text);
+  if (t == null) return null;
   const m = /^(\d{1,8})(?:\.(\d{0,8}))?$/.exec(t) ?? /^\.(\d{1,8})$/.exec(t);
   if (!m) return null;
   const whole = t.startsWith('.') ? '0' : (m[1] as string);

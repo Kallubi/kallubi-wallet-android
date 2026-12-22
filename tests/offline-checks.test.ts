@@ -10,12 +10,12 @@ import { MAINNET_ENABLED, limitsFor } from '../src/vendor/kallubi-offline/kallub
 const root = path.join(__dirname, '..');
 const walk = (d: string): string[] => fs.readdirSync(d).flatMap((f) => { const p = path.join(d, f); return fs.statSync(p).isDirectory() ? walk(p) : [p]; });
 
-test('Audit: Mainnet freigegeben (2.12.2026) – nur gleiches Netz wie die Wallet; keine Betragsgrenze, Gebühren-Obergrenze 0,001 BSV', () => {
+test('Prüfung: Mainnet freigegeben (2.12.2026) – nur gleiches Netz wie die Wallet; keine Betragsgrenze, Gebühren-Obergrenze 0,001 BSV', () => {
   assert.equal(MAINNET_ENABLED, true);
   assert.equal(offlineNetworkAllowed('test'), true);
-  // R3 (3.12., Owner): App-Schalter OFFLINE_MAINNET bleibt AUS bis KB-54 → Mainnet in der App gesperrt (Protokoll bereit)
-  assert.equal(offlineNetworkAllowed('main'), false);
-  assert.throws(() => assertSameNetwork('mainnet', 'main'), /NET_MISMATCH/);
+  // 1.0.5: App-Schalter OFFLINE_MAINNET Standard AN → Mainnet freigegeben (Protokoll + App); gleiches Netz Pflicht
+  assert.equal(offlineNetworkAllowed('main'), true);
+  assert.doesNotThrow(() => assertSameNetwork('mainnet', 'main'));
   assert.equal(limitsFor('mainnet').maxFeeSats, 100_000n);
   assert.equal(limitsFor('mainnet').maxSendSats, 2_100_000_000_000_000n);
   assert.throws(() => assertSameNetwork('testnet', 'main'), /NET_MISMATCH/);
@@ -29,7 +29,7 @@ test('Audit: Mainnet freigegeben (2.12.2026) – nur gleiches Netz wie die Walle
   setActiveNetwork('main');
 });
 
-test('Audit: Texte wechseln im Mainnet-Modus auf die Mainnet-Formulierung (nur wenn freigegeben), nie umgekehrt', () => {
+test('Prüfung: Texte wechseln im Mainnet-Modus auf die Mainnet-Formulierung (nur wenn freigegeben), nie umgekehrt', () => {
   setOfflineNetwork('test');
   assert.match(ot('EN', 'disclaimerBody'), /Test coins only/);
   setOfflineNetwork('main');
@@ -44,7 +44,7 @@ test('Audit: Texte wechseln im Mainnet-Modus auf die Mainnet-Formulierung (nur w
   for (const k of Object.keys(OFFLINE_STRINGS)) if (k.endsWith('Main')) assert.ok(k.slice(0, -4) in OFFLINE_STRINGS, k);
 });
 
-test('Audit: jeder Fehlercode des gemeinsamen Protokolls, den die Wallet-Oberfläche erreichen kann, hat einen übersetzten Text', () => {
+test('Prüfung: jeder Fehlercode des gemeinsamen Protokolls, den die Wallet-Oberfläche erreichen kann, hat einen übersetzten Text', () => {
   const bundle = fs.readFileSync(path.join(root, 'src/vendor/kallubi-offline/kallubi-offline.js'), 'utf8');
   const codes = new Set([...bundle.matchAll(/new KsError\("([A-Z_]+)"/g)].map((m) => m[1] as string));
   const signerOnly = new Set(['BLOCKED', 'REPLAY', 'SELF_CHECK', 'NOT_OUR_INPUT', 'BAD_KEY', 'RANGE']); // nur im Signer erreichbar
@@ -54,7 +54,7 @@ test('Audit: jeder Fehlercode des gemeinsamen Protokolls, den die Wallet-Oberfl�
   assert.match(offlineErrorText('EN', Object.assign(new Error('secret internal detail'), { code: 'BAD_FORMAT' })), /invalid or damaged/);
 });
 
-test('Audit: Offline-Code nutzt weder Zwischenablage, Teilen, Links, Konsole noch Alarme (kein Leck von Adressen/Beträgen/Wörtern)', () => {
+test('Prüfung: Offline-Code nutzt weder Zwischenablage, Teilen, Links, Konsole noch Alarme (kein Leck von Adressen/Beträgen/Wörtern)', () => {
   const files = [...walk(path.join(root, 'src/features/offline')), ...walk(path.join(root, 'src/services/offline')), path.join(root, 'src/app/offline.tsx')].filter((f) => /\.(ts|tsx)$/.test(f));
   assert.ok(files.length >= 6);
   for (const f of files) {
@@ -65,7 +65,7 @@ test('Audit: Offline-Code nutzt weder Zwischenablage, Teilen, Links, Konsole noc
   }
 });
 
-test('Audit: der Offline-Bildschirm läuft in der Activity mit FLAG_SECURE und Tippschutz (kein Screenshot, keine Overlays)', () => {
+test('Prüfung: der Offline-Bildschirm läuft in der Activity mit FLAG_SECURE und Tippschutz (kein Screenshot, keine Overlays)', () => {
   const app = JSON.parse(fs.readFileSync(path.join(root, 'app.json'), 'utf8'));
   const plugins = JSON.stringify(app.expo.plugins);
   assert.match(plugins, /with-flag-secure/);
@@ -77,6 +77,6 @@ test('Audit: der Offline-Bildschirm läuft in der Activity mit FLAG_SECURE und T
   assert.doesNotMatch(plugin, /clearFlags/);
 });
 
-test('Audit: Anbietername steht in keinem sichtbaren Offline-Text', () => {
+test('Prüfung: Anbietername steht in keinem sichtbaren Offline-Text', () => {
   for (const [k, v] of Object.entries(OFFLINE_STRINGS)) for (const s of v as readonly string[]) assert.doesNotMatch(s, /whatsonchain|\bwoc\b/i, k);
 });

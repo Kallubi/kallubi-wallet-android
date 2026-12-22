@@ -8,7 +8,9 @@ import QRCode from 'react-native-qrcode-svg';
 import { useWallet } from '@/context/WalletContext';
 import { colors, themed } from '@/theme/kallubi';
 import { Btn, Card, Chip, Field, KV, Label, Notice, ui, Tap } from '@/components/ui';
-import { MAX_FEE_SATS, MIN_FEE_RATE, MIN_FEE_SATS } from '@/config/wallet';
+import { MAX_FEE_SATS, MIN_FEE_RATE, MIN_FEE_SATS, RECEIVE_CHECK_MS } from '@/config/wallet';
+import { AppState } from 'react-native';
+import { checkOfflineReceive, type OfflineReceive } from '@/services/offline/offlineReceive';
 import { useObscuredTouchGuard } from '@/components/touchGuard';
 import { getNetwork, isValidAddressFor } from '@/services/network';
 import { assertSameNetwork, maxSendSatsFor, offlineNetworkAllowed } from '@/services/offline/net';
@@ -22,6 +24,8 @@ import * as FileSystem from 'expo-file-system/legacy';
 import { saveBackupToFolder } from '@/services/saveBackup';
 import { requestFileBase, requestFileBody } from '@/services/offline/requestFile';
 import { limitAmountInput } from '@/services/amountInput';
+import { formatBsvDisplay } from '@/services/bsvAmount';
+import { decSep, groupInt } from '@/i18n/locale';
 
 /** Offline-Protokoll: Signer und Wallet lehnen mehr als 10× die Normalgebühr (110 sat/kB) ab → eigener Satz höchstens 1000 sat/kB. */
 const OFFLINE_MAX_RATE = 1000;
@@ -56,9 +60,12 @@ function Fingerprint({ words, label, testID }: { words: string; label: string; t
 }
 
 /** "1" oder "0.1": die Betragsgrenze pro Zahlung im aktiven Netz, für den Hinweistext. */
-function limitText(): string {
-  return formatBsvExact(maxSendSatsFor(getNetwork())).replace(/\.?0+$/, '');
+function limitText(lang: string): string {
+  return formatBsvExact(maxSendSatsFor(getNetwork())).replace(/\.?0+$/, '').replace('.', decSep(lang));
 }
+/** i18n-105: Anzeige im Format der gewählten Sprache (volle Satoshi-Genauigkeit) */
+function dispBsv(sats: bigint, lang: string): string { return formatBsvDisplay(Number(sats), lang); }
+function dispSats(sats: bigint, lang: string): string { return groupInt(sats.toString(), lang); }
 
 export default function OfflineScreen() {
   const { lang } = useWallet();
@@ -183,7 +190,7 @@ export default function OfflineScreen() {
             <Label>{L('open')}</Label>
             {pending.map((p) => (
               <Card key={p.requestIdHex} testID={'offline-pending-' + p.requestIdHex}>
-                <Text style={st.signerName}>{formatBsvExact(p.amount)} BSV</Text>
+                <Text style={st.signerName}>{dispBsv(p.amount, lang)} BSV</Text>
                 <AddrGroups address={p.to} />
                 <Text style={ui.hint}>
                   {p.signerName} · {p.fingerprint} · {p.status === 'broadcasting' ? L('sentWaiting') : p.expired ? L('expired') : `${L('openHint')} (${L('expires', { h: Math.max(0, Math.ceil((p.expiresAt - now) / 3_600_000)) })})`}
@@ -229,7 +236,7 @@ export default function OfflineScreen() {
   } else if (view.n === 'send') {
     const s = signers.find((x) => x.id === view.id);
     body = s ? (
-      <SendForm lang={lang} busy={busy} onCancel={() => setView({ n: 'signer', id: s.id })}
+      <SendForm lang={lang} busy={busy} err={err} onCancel={() => setView({ n: 'signer', id: s.id })}
         onPrepare={(to, sats, rate) => run(async () => { let prep = await ctl.prepare(s.id, to, sats, rate);
           // Wallet-Regel: mindestens 50 sats Gebühr (wie normales Senden) – eigener niedriger Satz bei kleiner TX → Satz anheben, neu vorbereiten
           if (rate !== 'normal' && BigInt(prep.intent.fee) < BigInt(MIN_FEE_SATS)) {
@@ -252,11 +259,11 @@ export default function OfflineScreen() {
         <AnimatedQr key={p.requestIdHex} frames={p.frames} lang={lang} />
         <Card>
           <Label>{L('youSend')}</Label>
-          <Text style={st.big} testID="offline-amount">{formatBsvExact(p.intent.amount)} <Text style={st.unit}>BSV</Text></Text>
-          <Text style={ui.hint}>{formatSatsGrouped(p.intent.amount)} sat</Text>
+          <Text style={st.big} testID="offline-amount">{dispBsv(p.intent.amount, lang)} <Text style={st.unit}>BSV</Text></Text>
+          <Text style={ui.hint}>{dispSats(p.intent.amount, lang)} sat</Text>
           <AddrGroups address={p.intent.to} testID="offline-to" />
-          <KV k={L('fee')} v={`${formatSatsGrouped(p.intent.fee)} sat`} />
-          {p.intent.change > 0n ? <KV k={L('change')} v={`${formatSatsGrouped(p.intent.change)} sat`} /> : null}
+          <KV k={L('fee')} v={`${dispSats(p.intent.fee, lang)} sat`} />
+          {p.intent.change > 0n ? <KV k={L('change')} v={`${dispSats(p.intent.change, lang)} sat`} /> : null}
         </Card>
         <Text style={ui.hint}>{L('fpNote')}</Text>
         <Btn kind="ghost" testID="offline-save-request" title={L('saveRequest')} onPress={async () => {
@@ -290,9 +297,9 @@ export default function OfflineScreen() {
         <Notice kind="ok" title={L('doneTitle')} testID="offline-done">{L('doneBody')}</Notice>
         <Card>
           <Label>{L('youSend')}</Label>
-          <Text style={st.big}>{formatBsvExact(view.res.amount)} <Text style={st.unit}>BSV</Text></Text>
+          <Text style={st.big}>{dispBsv(view.res.amount, lang)} <Text style={st.unit}>BSV</Text></Text>
           <AddrGroups address={view.res.to} />
-          <KV k={L('fee')} v={`${formatSatsGrouped(view.res.fee)} sat`} />
+          <KV k={L('fee')} v={`${dispSats(view.res.fee, lang)} sat`} />
           <Label>{L('txid')}</Label>
           <Text style={ui.mono} testID="offline-txid">{view.res.txid}</Text>
         </Card>
@@ -305,14 +312,14 @@ export default function OfflineScreen() {
     <View style={st.root} testID="offline-screen">
       {header}
       <SafeScroll wrapStyle={st.body} noTop>
-        {err ? <Notice kind="danger" testID="offline-error">{err}</Notice> : null}
+        {err && view.n !== 'send' ? <Notice kind="danger" testID="offline-error">{err}</Notice> : null}
         {body}
       </SafeScroll>
     </View>
   );
 }
 
-function PairConfirm({ lang, v, busy, onCancel, onConfirm }: { lang: 'DE' | 'EN'; v: { preview: SignerView }; busy: boolean; onCancel: () => void; onConfirm: (name: string) => void }) {
+function PairConfirm({ lang, v, busy, onCancel, onConfirm }: { lang: string; v: { preview: SignerView }; busy: boolean; onCancel: () => void; onConfirm: (name: string) => void }) {
   const [name, setName] = useState('');
   const first = v.preview.receiveAddresses[0] ?? '';
   return (
@@ -323,7 +330,7 @@ function PairConfirm({ lang, v, busy, onCancel, onConfirm }: { lang: 'DE' | 'EN'
       <Card>
         <Label>{ot(lang, 'firstAddr')}</Label>
         <AddrGroups address={first} testID="offline-first-addr" />
-        <Text style={ui.hint}>{v.preview.label} · {v.preview.receiveAddresses.length}+{v.preview.changeAddresses.length}</Text>
+        <Text style={ui.hint}>{v.preview.kind === 'account' ? v.preview.label : v.preview.label + ' · ' + v.preview.receiveAddresses.length + '+' + v.preview.changeAddresses.length}</Text>
       </Card>
       <Field testID="offline-name" label={ot(lang, 'nameLabel')} placeholder={ot(lang, 'namePh')} value={name} onChangeText={setName} maxLength={40} />
       <Btn testID="offline-pair-confirm" title={ot(lang, 'confirmPair')} busy={busy} onPress={() => { Keyboard.dismiss(); onConfirm(name); }} />
@@ -332,7 +339,7 @@ function PairConfirm({ lang, v, busy, onCancel, onConfirm }: { lang: 'DE' | 'EN'
   );
 }
 
-function SignerView_({ lang, s, onSend, onRemove, pending, onScan }: { lang: 'DE' | 'EN'; s: SignerView; onSend: () => void; onRemove: () => void; pending: PendingView[]; onScan: (rid: string) => void }) {
+function SignerView_({ lang, s, onSend, onRemove, pending, onScan }: { lang: string; s: SignerView; onSend: () => void; onRemove: () => void; pending: PendingView[]; onScan: (rid: string) => void }) {
   const ctl = offlineController();
   const [funds, setFunds] = useState<FundsView | null>(null);
   const [fErr, setFErr] = useState<string | null>(null);
@@ -348,7 +355,29 @@ function SignerView_({ lang, s, onSend, onRemove, pending, onScan }: { lang: 'DE
     return () => { alive = false; };
   }, [ctl, s.id, lang, tick]);
   const load = () => { setLoading(true); setTick((x) => x + 1); };
-  const recv = s.receiveAddresses[0] ?? '';
+  // 1.0.5: rotating receive address inside the pairing set – right away and every 10 s while this view is open
+  const [rc, setRc] = useState<OfflineReceive | null>(null);
+  const [rcErr, setRcErr] = useState(false);
+  useEffect(() => {
+    let alive = true; let busy = false;
+    setRc(null); setRcErr(false);
+    const run = async () => {
+      if (busy || AppState.currentState !== 'active') return;
+      busy = true;
+      try {
+        const r = await checkOfflineReceive(s.receiveAddresses, s.kind === 'account' ? (from) => ctl.receiveAt(s.id, from, 20) : undefined, s.kind === 'account' ? { shown: s.receiveShown, noteShown: (i) => ctl.noteReceiveShown(s.id, i) } : {});
+        if (!alive) return;
+        setRcErr(false);
+        setRc((cur) => (cur && cur.address === r.address && cur.exhausted === r.exhausted ? cur : r));
+        if (r.advanced) { setLoading(true); setTick((x) => x + 1); }
+      } catch { if (alive) setRcErr(true); } finally { busy = false; }
+    };
+    run();
+    const t = setInterval(run, RECEIVE_CHECK_MS);
+    return () => { alive = false; clearInterval(t); };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [s.id, s.receiveAddresses.length, s.receiveAddresses[0]]);
+  const recv = rc?.address ?? '';
   return (
     <>
       <Text style={st.h2}>{s.name}</Text>
@@ -357,8 +386,8 @@ function SignerView_({ lang, s, onSend, onRemove, pending, onScan }: { lang: 'DE
         <Label>{ot(lang, 'balance')}</Label>
         {loading ? <Text style={ui.hint}>{ot(lang, 'loading')}</Text> : funds ? (
           <>
-            <Text style={st.big} testID="offline-balance">{formatBsvExact(funds.total)} <Text style={st.unit}>BSV</Text></Text>
-            <Text style={ui.hint}>{formatSatsGrouped(funds.total)} sat</Text>
+            <Text style={st.big} testID="offline-balance">{dispBsv(funds.total, lang)} <Text style={st.unit}>BSV</Text></Text>
+            <Text style={ui.hint}>{dispSats(funds.total, lang)} sat</Text>
           </>
         ) : <Text style={ui.err} testID="offline-balance-unknown">{fErr ?? ot(lang, 'balanceUnknown')}</Text>}
         <Btn small kind="ghost" title={ot(lang, 'refresh')} onPress={load} />
@@ -366,14 +395,19 @@ function SignerView_({ lang, s, onSend, onRemove, pending, onScan }: { lang: 'DE
       <Card>
         <Label>{ot(lang, 'receiveTitle')}</Label>
         <View style={{ alignItems: 'center' }}>
-          <View style={{ backgroundColor: '#fff', padding: 8, borderRadius: 12 }}><QRCode value={recv || ' '} size={150} backgroundColor="#ffffff" color="#000000" /></View>
+          {recv ? <View style={{ backgroundColor: '#fff', padding: 8, borderRadius: 12 }}><QRCode value={recv} size={150} backgroundColor="#ffffff" color="#000000" /></View> : null}
         </View>
-        <AddrGroups address={recv} testID="offline-recv-addr" />
+        {recv ? (
+          <>
+            <AddrGroups address={recv} testID="offline-recv-addr" />
+            <Text style={ui.hint} testID={rc?.exhausted ? 'offline-recv-exhausted' : 'offline-recv-rotate'}>{ot(lang, rc?.exhausted ? 'receiveExhausted' : 'receiveRotate')}</Text>
+          </>
+        ) : <Text style={ui.hint} testID="offline-recv-loading">{ot(lang, rcErr ? 'balanceUnknown' : 'loading')}</Text>}
         <Text style={ui.hint}>{ot(lang, 'receiveHint')}</Text>
       </Card>
       {pending.map((p) => (
         <Card key={p.requestIdHex}>
-          <Text style={st.signerName}>{formatBsvExact(p.amount)} BSV · {p.fingerprint}</Text>
+          <Text style={st.signerName}>{dispBsv(p.amount, lang)} BSV · {p.fingerprint}</Text>
           {!p.expired ? <Btn small title={ot(lang, 'scanAnswer')} onPress={() => onScan(p.requestIdHex)} /> : <Text style={ui.hint}>{ot(lang, 'expired')}</Text>}
         </Card>
       ))}
@@ -389,7 +423,7 @@ function SignerView_({ lang, s, onSend, onRemove, pending, onScan }: { lang: 'DE
   );
 }
 
-function SendForm({ lang, busy, onCancel, onPrepare }: { lang: 'DE' | 'EN'; busy: boolean; onCancel: () => void; onPrepare: (to: string, sats: bigint, rate: number | 'normal') => void }) {
+function SendForm({ lang, busy, err, onCancel, onPrepare }: { lang: string; busy: boolean; err: string | null; onCancel: () => void; onPrepare: (to: string, sats: bigint, rate: number | 'normal') => void }) {
   const [to, setTo] = useState('');
   // UI-Fix 2.12.2026: Gebühr wie beim normalen Senden – automatisch (Wallet-Regel N6) oder eigener Satz (sat/kB)
   const [feeCustom, setFeeCustom] = useState(false);
@@ -402,7 +436,7 @@ function SendForm({ lang, busy, onCancel, onPrepare }: { lang: 'DE' | 'EN'; busy
     const sats = parseBsvAmount(amount);
     if (sats === null) return setE(ot(lang, 'badAmount'));
     if (sats < 55n) return setE(ot(lang, 'e_DUST_AMOUNT')); // K-9: gleiche Untergrenze wie normales Senden (55 sats)
-    if (BigInt(sats) > maxSendSatsFor(getNetwork())) return setE(ot(lang, 'betaLimit', { max: limitText() }));
+    if (BigInt(sats) > maxSendSatsFor(getNetwork())) return setE(ot(lang, 'betaLimit', { max: limitText(lang) }));
     let rate: number | 'normal' = 'normal';
     if (feeCustom) {
       const r = Number(rateText);
@@ -418,7 +452,7 @@ function SendForm({ lang, busy, onCancel, onPrepare }: { lang: 'DE' | 'EN'; busy
       <Text style={st.h2}>{ot(lang, 'sendOffline')}</Text>
       <Field testID="offline-to-input" label={ot(lang, 'to')} value={to} onChangeText={(t) => { setTo(t); setE(null); }} mono multiline />
       <Field testID="offline-amount-input" label={ot(lang, 'amount')} value={amount} onChangeText={(t) => { setAmount((p) => limitAmountInput(t, 8, p)); setE(null); }} keyboardType="decimal-pad" />
-      <Text style={ui.hint}>{ot(lang, 'betaLimit', { max: limitText() })}</Text>
+      <Text style={ui.hint}>{ot(lang, 'betaLimit', { max: limitText(lang) })}</Text>
       <Text style={st.feeLabel}>{ot(lang, 'feeT')}</Text>
       <View style={ui.wrapRow}>
         <Chip testID="offline-fee-auto" on={!feeCustom} title={ot(lang, 'feeAuto')} onPress={() => { setFeeCustom(false); setE(null); }} />
@@ -431,6 +465,8 @@ function SendForm({ lang, busy, onCancel, onPrepare }: { lang: 'DE' | 'EN'; busy
       <Text style={ui.hint} testID="offline-fee-hint">{ot(lang, feeCustom ? 'feeCustomHint' : 'feeAutoHint')}</Text>
       {e ? <Text style={ui.err} testID="offline-form-error">{e}</Text> : null}
       <Btn testID="offline-prepare" title={ot(lang, 'prepare')} busy={busy} onPress={submit} />
+      {/* N1 (12.12.): Fehler nach „Vorbereiten“ direkt unter dem Knopf wie am Desktop – sonst steht er oben im Scrollbereich und ist auf kleinen Bildschirmen nicht sofort sichtbar. */}
+      {err ? <Notice kind="danger" testID="offline-error">{err}</Notice> : null}
       <Btn kind="ghost" title={ot(lang, 'cancel')} onPress={() => { Keyboard.dismiss(); onCancel(); }} />
     </>
   );

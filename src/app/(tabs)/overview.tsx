@@ -13,9 +13,11 @@ import { useR4 } from '@/components/useR4';
 import { approxFiat } from '@/services/fiat';
 import { MASK } from '@/components/Money';
 import { formatBsvDisplay } from '@/services/bsvAmount';
+import { lx } from '@/i18n/lang';
+import { dateLocale } from '@/i18n/locale';
 
 export default function OverviewScreen() {
-  const { session, sats, balAt, balStale, refreshAll, lang, loading, error, advanced, hideAmounts: hidden, setHideAmounts, prices, currency } = useWallet();
+  const { session, sats, balAt, balStale, refreshAll, lang, loading, error, advanced, hideAmounts: hidden, setHideAmounts, prices, currency, receive } = useWallet();
   const router = useRouter();
   const t = useT();
   const R = useR4();
@@ -31,7 +33,8 @@ export default function OverviewScreen() {
 
   if (!session?.wallet) return null;
   const de = lang === 'DE';
-  const addr = session.wallet.address || '';
+  const rot = !!(receive && receive.rotating && receive.address); // 1.0.5: rotating receive address
+  const addr = (rot ? receive!.address : session.wallet.address) || '';
   const spendable = sats == null ? null : sats;
   const short = addr.length > 22 ? `${addr.slice(0, 10)}…${addr.slice(-10)}` : addr;
   const fiatText = spendable != null ? approxFiat(spendable, prices, currency, lang) : null;
@@ -39,7 +42,7 @@ export default function OverviewScreen() {
 
   const doRefresh = async () => {
     setRefreshing(true);
-    try { await refreshAll(); } catch {}
+    try { await refreshAll(true); } catch {}
     setRefreshing(false);
   };
 
@@ -63,7 +66,7 @@ export default function OverviewScreen() {
       ) : null}
       <View style={styles.hero}>
         <View style={styles.heroTop}>
-          <Text style={styles.availLabel}>{de ? 'VERFÜGBAR' : 'AVAILABLE'}</Text>
+          <Text style={styles.availLabel}>{lx(lang, "inline.overview.01", ('VERFÜGBAR'), ('AVAILABLE'))}</Text>
           <View style={{ flexDirection: 'row', gap: 8 }}>
             <Tap testID="ov-hide" style={styles.round} onPress={() => setHideAmounts(!hidden)} accessibilityLabel={hidden ? t('show') : t('hide')}>
               <Ionicons name={hidden ? 'eye-off-outline' : 'eye-outline'} size={18} color={colors.muted} />
@@ -74,7 +77,7 @@ export default function OverviewScreen() {
           </View>
         </View>
         <View style={styles.amtRow}>
-          <Text style={styles.heroAmt} testID="ov-balance" accessibilityLabel={hidden ? (de ? 'Betrag verborgen' : 'Amount hidden') : undefined} adjustsFontSizeToFit numberOfLines={1}>
+          <Text style={styles.heroAmt} testID="ov-balance" accessibilityLabel={hidden ? (lx(lang, "inline.overview.02", ('Betrag verborgen'), ('Amount hidden'))) : undefined} adjustsFontSizeToFit numberOfLines={1}>
             {hidden ? MASK : spendable == null ? (loading ? '…' : '—') : formatBsvDisplay(spendable, lang)}
           </Text>
           <Text style={styles.heroUnit}>BSV</Text>
@@ -86,22 +89,22 @@ export default function OverviewScreen() {
       {spendable != null && balStale && balAt ? (
         // Nachtrag 9 (gleich wie Desktop): letzter vollständiger Stand bleibt sichtbar, mit Uhrzeit; neuer Versuch automatisch (30-s-Takt)
         <Text style={styles.stamp} testID="ov-bal-stamp">
-          {(de ? 'Stand: ' : 'As of ') + new Date(balAt).toLocaleTimeString(de ? 'de-DE' : 'en-GB', { hour: '2-digit', minute: '2-digit' }) + ' · ' +
+          {(lx(lang, "inline.overview.03", ('Stand: '), ('As of '))) + new Date(balAt).toLocaleTimeString(dateLocale(lang), { hour: '2-digit', minute: '2-digit' }) + ' · ' +
             (loading
-              ? (de ? 'wird aktualisiert…' : 'updating…')
+              ? (lx(lang, "inline.overview.04", ('wird aktualisiert…'), ('updating…')))
               : /429|RATE_LIMITED/.test(String(error ?? ''))
-                ? (de ? 'Datendienst ausgelastet – neuer Versuch automatisch' : 'data service busy – retrying automatically')
-                : (de ? 'Aktualisierung gerade nicht möglich – neuer Versuch automatisch' : 'update not possible right now – retrying automatically'))}
+                ? (lx(lang, "inline.overview.05", ('Datendienst ausgelastet – neuer Versuch automatisch'), ('data service busy – retrying automatically')))
+                : (lx(lang, "inline.overview.06", ('Aktualisierung gerade nicht möglich – neuer Versuch automatisch'), ('update not possible right now – retrying automatically'))))}
         </Text>
       ) : null}
       {spendable == null && !loading && error ? (
-        <Notice kind="danger">{de ? 'Saldo unbekannt – Netzwerkfehler. Bitte aktualisieren.' : 'Balance unknown – network error. Please refresh.'}</Notice>
+        <Notice kind="danger">{lx(lang, "inline.overview.07", ('Saldo unbekannt – Netzwerkfehler. Bitte aktualisieren.'), ('Balance unknown – network error. Please refresh.'))}</Notice>
       ) : null}
 
       {spendable === 0 && !loading ? (
-        <Notice kind="info" title={de ? 'Noch kein Guthaben' : 'No balance yet'} testID="ov-empty-hint">
-          {(de ? 'Starte mit „Empfangen“ und sende BSV an deine Adresse' : 'Start with “Receive” and send BSV to your address')
-            + (FEATURES.SWAP ? (de ? ' – oder nutze „Kaufen“.' : ' – or use “Buy”.') : '.')}
+        <Notice kind="info" title={lx(lang, "inline.overview.08", ('Noch kein Guthaben'), ('No balance yet'))} testID="ov-empty-hint">
+          {(lx(lang, "inline.overview.09", ('Starte mit „Empfangen“ und sende BSV an deine Adresse'), ('Start with “Receive” and send BSV to your address')))
+            + (FEATURES.SWAP ? (lx(lang, "inline.overview.10", (' – oder nutze „Kaufen“.'), (' – or use “Buy”.'))) : '.')}
         </Notice>
       ) : null}
       <View style={styles.actions}>
@@ -120,7 +123,7 @@ export default function OverviewScreen() {
         <Text style={styles.addrValue} testID="ov-address">{short}</Text>
         <Text style={styles.addrMeta}>
           {session.wallet.name}
-          {advanced ? ' · ' + session.wallet.path : ''}
+          {advanced ? ' · ' + (rot && receive!.path ? receive!.path : session.wallet.path) : ''}
         </Text>
         <View style={{ flexDirection: 'row', gap: 8 }}>
           <Tap
@@ -138,10 +141,8 @@ export default function OverviewScreen() {
         </View>
       </Card>
 
-      <Notice kind="info" title={de ? 'Sicherheit' : 'Security'}>
-        {de
-          ? 'Kallubi fragt nie nach deinen Seed-Wörtern. Teile sie mit niemandem – auch nicht mit "Support".'
-          : 'Kallubi never asks for your seed words. Never share them – not even with "support".'}
+      <Notice kind="info" title={lx(lang, "inline.overview.11", ('Sicherheit'), ('Security'))}>
+        {lx(lang, "inline.overview.12", ('Kallubi fragt nie nach deinen Seed-Wörtern. Teile sie mit niemandem – auch nicht mit "Support".'), ('Kallubi never asks for your seed words. Never share them – not even with "support".'))}
       </Notice>
     </Screen>
   );

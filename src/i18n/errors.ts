@@ -1,3 +1,4 @@
+import { x } from '@/i18n/lang';
 /**
  * r2: Fehlermeldungen in der gewählten Sprache anzeigen (Bug "DE/EN nicht überall").
  * Die Dienste werfen deutsche Texte; hier werden sie für EN übersetzt (und die wenigen
@@ -151,7 +152,10 @@ const RULES: Rule[] = [
   [/^Swap: (.*)$/, 'Tauschen ist gerade nicht möglich. Bitte später erneut versuchen.', 'Swapping is not possible right now. Please try again later.'],
 ];
 
-function fill(tpl: string, m: RegExpMatchArray, lang: 'DE' | 'EN'): string {
+// i18n-105: key of each rule in RULES order (for the additional languages)
+const RULE_KEYS: string[] = ["err.VAULT_AMOUNT","err.VAULT_TOO_MUCH","err.VAULT_DATE","err.VAULT_GOAL","err.VAULT_LOCKED","err.VAULT_CLOSED","err.PIN_FORMAT","err.PIN_WEAK","err.PIN_LOCKED","err.PIN_WRONG","err.PIN_OFF","err.S","err.S__013","err.S__014","err.S__015","err.S__016","err.S__017","err.S__018","err.E","err.W","err.W__021","err.V","err.W__023","err.Q","err.B","err.G","err.S__027","err.G__028","err.UNLOCK_WAIT","err.W__030","err.CANCELLED","err.032","err.033","err.034","err.I","err.U","err.U__037","err.U__038","err.B__039","err.G__040","err.M","err.U__042","err.043","err.N","err.G__045","err.N__046","err.Z","err.U__048","err.U__049","err.K","err.F","err.F__052","err.DEMO","err.G__054","err.G__055","err.G__056","err.G__057","err.B__058","err.B__059","err.Z__060","err.Z__061","err.Z__062","err.R","err.R__064","err.W__065","err.066","err.S__067","err.U__068","err.A","err.A__070","err.ADDR_MISSING","err.ADDR_P2SH","err.ADDR_FOREIGN","err.K__074","err.U__075","err.K__076","err.U__077","err.IMPORT_NETWORK","err.RATE_LIMITED","err.PASSPHRASE_EDGE_SPACE","err.WIF_NETWORK","err.U__082","err.U__083","err.G__084","err.G__085","err.S__086","err.K__087","err.M__088","err.P","err.P__090","err.D","err.D__092","err.D__093","err.S__094","err.A__095","err.K__096","err.B__097","err.B__098","err.S__099","err.S__100","err.S__101","err.S__102","err.S__103","err.S__104","err.Q__105","err.Q__106","err.Q__107","err.Q__108","err.B__109","err.A__110","err.S__111","err.S__112","err.S__113","err.S__114","err.S__115","err.S__116","err.S__117","err.S__118","err.S__119","err.S__120","err.A__121","err.S__122","err.E__123","err.E__124","err.E__125","err.E__126","err.D__127","err.U__128","err.K__129","err.E__130","err.U__131","err.U__132","err.E__133","err.F__134","err.N__135","err.F__136","err.S__137"];
+
+function fill(tpl: string, m: RegExpMatchArray, lang: string): string {
   return tpl.replace(/\$(\d)/g, (_, i) => {
     const part = m[Number(i)] ?? '';
     // verschachtelte Meldung ("Eintrag 2: Falsches Passwort") ebenfalls übersetzen
@@ -159,10 +163,11 @@ function fill(tpl: string, m: RegExpMatchArray, lang: 'DE' | 'EN'): string {
   });
 }
 
-export function trMsg(lang: 'DE' | 'EN', msg: string): string {
-  for (const [re, de, en] of RULES) {
+export function trMsg(lang: string, msg: string): string {
+  for (let ri = 0; ri < RULES.length; ri++) {
+    const [re, de, en] = RULES[ri];
     const m = msg.match(re);
-    if (m) return fill(lang === 'DE' ? de : en, m, lang);
+    if (m) return fill(x(lang, RULE_KEYS[ri], en) ?? (lang === 'DE' ? de : en), m, lang);
   }
   return msg;
 }
@@ -175,9 +180,9 @@ const GENERIC = {
 };
 
 /** Fehler (beliebiger Typ) → Text in der gewählten Sprache; technische Texte werden durch einen klaren Satz ersetzt. */
-export function errText(lang: 'DE' | 'EN', e: unknown): string {
+export function errText(lang: string, e: unknown): string {
   const raw = e instanceof Error ? e.message : String(e);
   const out = trMsg(lang, raw);
-  if (out === raw && TECHNICAL.test(raw)) return GENERIC[lang];
+  if (out === raw && TECHNICAL.test(raw)) return x(lang, 'err.generic', GENERIC.EN) ?? GENERIC[lang as 'DE' | 'EN'] ?? GENERIC.EN;
   return out;
 }

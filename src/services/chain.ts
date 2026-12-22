@@ -59,10 +59,30 @@ export function kallubiV1(): string {
   if (!isAllowedKallubiUrl(chainConfig.kallubiBaseUrl)) throw new Error('Kallubi-Server-URL nicht erlaubt');
   return chainConfig.kallubiBaseUrl.replace(/\/$/, '') + '/v1/bsv/main';
 }
+/**
+ * Vorschlag schneller Rückfall: nach NODE_BREAKER_FAILS Fehlern des eigenen Node in Folge geht jede Lese-Anfrage
+ * NODE_BREAKER_OPEN_MS lang direkt an die Ersatzquelle (kein erneutes Warten auf den Node). Senden ist nicht betroffen.
+ */
+export const NODE_BREAKER_FAILS = 2;
+export const NODE_BREAKER_OPEN_MS = 60_000;
+const nodeBreaker = { fails: 0, openUntil: 0 };
+export function resetNodeBreaker() { nodeBreaker.fails = 0; nodeBreaker.openUntil = 0; }
+export function nodeBreakerOpen(now = Date.now()): boolean { return now < nodeBreaker.openUntil; }
 async function withFallback<T>(primary: () => Promise<T>, fallback: () => Promise<T>): Promise<T> {
   if (!kallubiEnabled()) return fallback();
-  try { return await primary(); } catch { return fallback(); }
+  if (nodeBreakerOpen()) return fallback();
+  try {
+    const r = await primary();
+    nodeBreaker.fails = 0;
+    return r;
+  } catch {
+    if (++nodeBreaker.fails >= NODE_BREAKER_FAILS) { nodeBreaker.openUntil = Date.now() + NODE_BREAKER_OPEN_MS; nodeBreaker.fails = 0; }
+    return fallback();
+  }
 }
+
+/** Vorschlag: Zeitlimit für Lese-Anfragen an den eigenen Node */
+export const NODE_READ_TIMEOUT_MS = 6_000;
 
 /** Mehr als 21 Mio. BSV kann es nicht geben – alles darüber ist eine gefälschte/kaputte Serverantwort. */
 export const MAX_SATS = 21_000_000 * 1e8;
@@ -111,6 +131,31 @@ export const _woc429 = woc429;
 function isWocUrl(url: string): boolean {
   return /^https:\/\/api\.whatsonchain\.com\//.test(String(url));
 }
+/*
+ * 1.0.5 fix: own Kallubi API allows per IP 60 requests at once, then about 2 per second. All own-node requests share one bucket
+ * (KALLUBI_BURST, refill KALLUBI_PER_SEC) and a 429 pauses ALL of them together (no retry storm). Bulk routes: 20 addresses per request.
+ */
+export const KALLUBI_BURST = 55;
+export const KALLUBI_PER_SEC = 2.4;
+export const KALLUBI_BULK_MAX = 20;
+const KALLUBI_BULK_RETRY_MS = 10 * 60 * 1000;
+const own429 = { tokens: KALLUBI_BURST, at: Date.now(), pauseUntil: 0 };
+export const _own429 = own429;
+export const _bulkState = { offUntil: 0 };
+function isOwnUrl(url: string): boolean {
+  const b = String(chainConfig.kallubiBaseUrl || '').replace(/\/$/, '');
+  return !!b && url.indexOf(b + '/') === 0;
+}
+async function ownSlot(): Promise<void> {
+  for (;;) {
+    const now = Date.now();
+    own429.tokens = Math.min(KALLUBI_BURST, own429.tokens + ((now - own429.at) * KALLUBI_PER_SEC) / 1000);
+    own429.at = now;
+    if (own429.pauseUntil > now) { await new Promise((r) => setTimeout(r, own429.pauseUntil - now)); continue; }
+    if (own429.tokens >= 1) { own429.tokens -= 1; return; }
+    await new Promise((r) => setTimeout(r, Math.ceil(((1 - own429.tokens) * 1000) / KALLUBI_PER_SEC)));
+  }
+}
 async function wocSlot(): Promise<void> {
   for (;;) {
     const now = Date.now();
@@ -136,13 +181,17 @@ export function retryAfterMs(res: { headers?: { get?: (k: string) => string | nu
 export async function fetchWithTimeout(
   url: string,
   init: RequestInit = {},
-  timeoutMs = FETCH_TIMEOUT_MS
+  timeoutMs?: number
 ): Promise<Response> {
   const paced = isWocUrl(url);
+  const own = !paced && isOwnUrl(url);
+  // Vorschlag: Lese-Anfragen an den eigenen Node kürzer (Ersatzquelle übernimmt schneller); Senden (POST) und Ersatzquelle unverändert 15 s
+  if (timeoutMs == null) timeoutMs = own && String(init.method ?? 'GET').toUpperCase() === 'GET' ? NODE_READ_TIMEOUT_MS : FETCH_TIMEOUT_MS;
   await acquire();
   try {
     for (let attempt = 0; ; attempt++) {
       if (paced) await wocSlot();
+      if (own) await ownSlot();
       const ctrl = new AbortController();
       const timer = setTimeout(() => ctrl.abort(), timeoutMs);
       let res: Response;
@@ -160,6 +209,7 @@ export async function fetchWithTimeout(
         const ra = retryAfterMs(res as any);
         const wait = ra != null ? ra : (RATE_BACKOFF_MS[attempt] as number) + (Date.now() % 250); // kleine Streuung ohne Zufallszahl (Sicherheitsprüfung)
         if (paced) woc429.pauseUntil = Math.max(woc429.pauseUntil, Date.now() + wait);
+        if (own) { own429.pauseUntil = Math.max(own429.pauseUntil, Date.now() + wait); own429.tokens = 0; }
         await new Promise((r) => setTimeout(r, wait));
         continue;
       }
@@ -195,7 +245,7 @@ async function postJson(url: string, body: unknown): Promise<any> {
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify(body),
   });
-  if (!res.ok) throw new Error(`HTTP ${res.status}`);
+  if (!res.ok) { const err: any = new Error(`HTTP ${res.status}`); err.status = res.status; throw err; }
   return withReadTimeout(readJsonCapped(res));
 }
 
@@ -367,16 +417,48 @@ async function fetchBalancesBulkWoc(addresses: string[]): Promise<Map<string, nu
   return result;
 }
 
+/** Strict bulk answer: every requested address exactly once, nothing else, no error entry. Otherwise error (never a partial list). */
+export function parseKallubiBulk<T>(data: any, group: string[], mapEntry: (e: any) => T): Map<string, T> {
+  if (!Array.isArray(data) || data.length !== group.length) throw new Error('Unerwartete Antwort vom Server');
+  const want = new Set(group);
+  const out = new Map<string, T>();
+  for (const e of data) {
+    if (!e || typeof e !== 'object' || e.error) throw new Error('Unerwartete Antwort vom Server');
+    const a = String(e.address);
+    if (!want.has(a) || out.has(a)) throw new Error('Unerwartete Antwort vom Server');
+    out.set(a, mapEntry(e));
+  }
+  for (const a of group) if (!out.has(a)) throw new Error('Unerwartete Antwort vom Server');
+  return out;
+}
+/** Bulk route first; unknown route (404/405) → remembered, per-address routes. Other errors go to the caller (fallback source). */
+async function kallubiBulk<T>(kind: string, uniq: string[], mapEntry: (e: any) => T, perAddress: (list: string[]) => Promise<Map<string, T>>): Promise<Map<string, T>> {
+  if (Date.now() < _bulkState.offUntil) return perAddress(uniq);
+  const result = new Map<string, T>();
+  try {
+    await mapLimit(chunks(uniq, KALLUBI_BULK_MAX), 2, async (group) => {
+      for (const [k, v] of parseKallubiBulk(await postJson(kallubiV1() + '/addresses/' + kind, { addresses: group }), group, mapEntry)) result.set(k, v);
+    });
+  } catch (e: any) {
+    if (e && (e.status === 404 || e.status === 405)) { _bulkState.offUntil = Date.now() + KALLUBI_BULK_RETRY_MS; return perAddress(uniq); }
+    throw e;
+  }
+  for (const a of uniq) if (!result.has(a)) throw new Error('Unerwartete Antwort vom Server');
+  return result;
+}
+
 export async function fetchBalancesBulk(addresses: string[]): Promise<Map<string, number>> {
   return withFallback(async () => {
     addresses.forEach(assertAddress);
     const uniq = [...new Set(addresses)];
+    return kallubiBulk('balance', uniq, (e) => parseKallubiBalance(e).total, async (list) => {
     const result = new Map<string, number>();
-    await mapLimit(uniq, MAX_CONCURRENT_REQUESTS, async (a) => {
+    await mapLimit(list, MAX_CONCURRENT_REQUESTS, async (a) => {
       result.set(a, parseKallubiBalance(await getJson(`${kallubiV1()}/address/${a}/balance`)).total);
     });
-    for (const a of uniq) if (!result.has(a)) throw new Error('Saldo unbekannt (Antwort unvollständig)');
+    for (const a of list) if (!result.has(a)) throw new Error('Saldo unbekannt (Antwort unvollständig)');
     return result;
+    });
   }, () => fetchBalancesBulkWoc(addresses));
 }
 
@@ -404,13 +486,18 @@ export async function fetchAddressesUsed(addresses: string[]): Promise<Map<strin
   return withFallback(async () => {
     addresses.forEach(assertAddress);
     const uniq = [...new Set(addresses)];
+    return kallubiBulk('used', uniq, (e) => {
+      if (typeof e.used !== 'boolean') throw new Error('Unerwartete Antwort vom Server');
+      return e.used ? 1 : 0;
+    }, async (list) => {
     const result = new Map<string, number>();
-    await mapLimit(uniq, MAX_CONCURRENT_REQUESTS, async (a) => {
+    await mapLimit(list, MAX_CONCURRENT_REQUESTS, async (a) => {
       const parsed = parseKallubiHistory(await getJson(`${kallubiV1()}/address/${a}/history?limit=1`));
       result.set(a, parsed.items.length);
     });
-    for (const a of uniq) if (!result.has(a)) throw new Error('Verlauf unbekannt (Antwort unvollständig)');
+    for (const a of list) if (!result.has(a)) throw new Error('Verlauf unbekannt (Antwort unvollständig)');
     return result;
+    });
   }, () => fetchAddressesUsedWoc(addresses));
 }
 
@@ -493,6 +580,35 @@ export async function fetchAddressUtxosRaw(address: string): Promise<Utxo[]> {
 }
 
 /**
+ * UTXO-Listen vieler Adressen auf einmal (roh, wie fetchAddressUtxosRaw): eigene API POST /addresses/unspent (20 je Anfrage),
+ * strenge Prüfung (jede Adresse genau einmal, kein Fehlereintrag, nie eine Teilliste). Route unbekannt oder Fehler → je Adresse einzeln;
+ * scheitert auch das, Rückfall auf WhatsOnChain (je Adresse).
+ */
+export async function fetchAddressUtxosRawBulk(addresses: string[]): Promise<Map<string, Utxo[]>> {
+  const uniq = [...new Set(addresses)];
+  return withFallback(async () => {
+    uniq.forEach(assertAddress);
+    const perAddress = async (list: string[]) => {
+      const result = new Map<string, Utxo[]>();
+      await mapLimit(list, MAX_CONCURRENT_REQUESTS, async (a) => {
+        result.set(a, parseKallubiUnspent(await getJson(`${kallubiV1()}/address/${a}/unspent`)).utxos);
+      });
+      for (const a of list) if (!result.has(a)) throw new Error('Unerwartete Antwort vom Server');
+      return result;
+    };
+    try {
+      return await kallubiBulk('unspent', uniq, (e) => parseKallubiUnspent(e).utxos, perAddress);
+    } catch {
+      return perAddress(uniq);
+    }
+  }, async () => {
+    const result = new Map<string, Utxo[]>();
+    await mapLimit(uniq, MAX_CONCURRENT_REQUESTS, async (a) => { result.set(a, await fetchAddressUtxosRawWoc(a)); });
+    return result;
+  });
+}
+
+/**
  * Ausgebbare UTXOs:
  *  - ohne UTXOs, die laut WoC schon in einer Mempool-TX ausgegeben sind (isSpentInMempoolTx)
  *  - ohne UTXOs, die DIESE App gerade selbst ausgegeben hat (lokale Liste, bis WoC nachzieht)
@@ -550,7 +666,7 @@ export async function fetchRawTxHexBulk(txids: string[]): Promise<Map<string, st
   }, () => fetchRawTxHexBulkWoc(txids));
 }
 
-/** txid einer signierten Roh-TX lokal berechnen (unabhängig vom Server). */
+/** txid einer signierten Roh-TX lokal berechnen (ohne den Server). */
 export function localTxid(rawHex: string): string {
   return String(Transaction.fromHex(rawHex).id('hex')).toLowerCase();
 }
@@ -677,17 +793,30 @@ async function fetchTxDetailsBulk(txids: string[]): Promise<Map<string, any>> {
 async function fetchHistoryIdsKallubi(addresses: string[]): Promise<{ txid: string; height: number; time?: number }[]> {
   const out: { txid: string; height: number; time?: number }[] = [];
   const seen = new Set<string>();
-  await mapLimit([...new Set(addresses)], MAX_CONCURRENT_REQUESTS, async (a) => {
+  const uniq = [...new Set(addresses)];
+  // 1.0.5 fix: first page of every address from the bulk route (20 per request); only addresses with more pages are paged one by one
+  let firsts: Map<string, { items: { txid: string; height: number; time?: number }[]; next: string | null }> | null = null;
+  if (Date.now() >= _bulkState.offUntil) {
+    firsts = await kallubiBulk('history', uniq, (e) => parseKallubiHistory(e), async () => new Map());
+    if (firsts.size === 0) firsts = null;
+  }
+  await mapLimit(uniq, MAX_CONCURRENT_REQUESTS, async (a) => {
     let cursor: string | null = null;
-    for (let page = 0; page < 5; page++) {
-      const q = '?limit=100' + (cursor ? '&before=' + encodeURIComponent(cursor) : '');
-      const parsed = parseKallubiHistory(await getJson(`${kallubiV1()}/address/${a}/history${q}`));
+    let pre = firsts ? firsts.get(a) || null : null;
+    // 1.0.5: höchstens 10 Seiten à 100. Bleibt danach noch eine Seite übrig (sehr langer Verlauf) oder
+    // wiederholt sich der Zeiger, gilt die Antwort als unvollständig → Fehler → Rückfall auf WhatsOnChain.
+    for (let page = 0; ; page++) {
+      if (page >= 10) throw new Error('Verlauf unvollständig (zu viele Seiten)');
+      const q: string = '?limit=100' + (cursor ? '&before=' + encodeURIComponent(cursor) : '');
+      const parsed: { items: { txid: string; height: number; time?: number }[]; next: string | null } = pre || parseKallubiHistory(await getJson(`${kallubiV1()}/address/${a}/history${q}`));
+      pre = null;
       for (const h of parsed.items) {
         if (seen.has(h.txid)) continue;
         seen.add(h.txid);
         out.push(h);
       }
-      if (!parsed.next || parsed.next === cursor) break;
+      if (!parsed.next) break;
+      if (parsed.next === cursor) throw new Error('Verlauf unvollständig (Seitenzeiger)');
       cursor = parsed.next;
     }
   });

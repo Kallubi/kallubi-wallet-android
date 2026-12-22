@@ -15,7 +15,7 @@ import java.util.Arrays
  * Schlüssel-Ableitung nativ (Bouncy Castle) statt in JS (Hermes ohne JIT).
  * Gleiche Parameter, gleiches Ergebnis wie @noble/hashes (Differenztest in security/kdf-difftest, Selbsttest in crypto.ts).
  * Läuft auf einem Hintergrund-Faden, der JS-Faden bleibt frei.
- * Owner-OK B5 (3.12.): Passwort, Salz und Ergebnis reisen als Bytes (Uint8Array ↔ ByteArray), nie als Text (kein unveränderlicher
+ * Karl-OK B5 (3.12.): Passwort, Salz und Ergebnis reisen als Bytes (Uint8Array ↔ ByteArray), nie als Text (kein unveränderlicher
  * String mit dem Schlüssel im Speicher). Die Eingabe-Kopien hier werden nach Gebrauch genullt; JS nullt seine Puffer selbst.
  * Grenzen wie in crypto.ts (log2N 10..17 – 10 nur für den Selbsttest –, r=8, p=1, Schlüssel 32/64 Byte, Passwort ≤ 4096, Salz ≤ 64 Byte).
  */

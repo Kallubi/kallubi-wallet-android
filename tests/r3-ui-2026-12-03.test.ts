@@ -1,5 +1,5 @@
 /**
- * R3 (Owner-OK 3.12.): Punkte 6, 7, 8, 9, 10, 11, 12 – Nachkommastellen beim Tippen, Rückerstattungs-Hinweis,
+ * R3 (Karl-OK 3.12.): Punkte 6, 7, 8, 9, 10, 11, 12 – Nachkommastellen beim Tippen, Rückerstattungs-Hinweis,
  * eigene Meldung bei BSV-Adresse, Wert der BSV-Seite auch in USD, Titel nach dem Quiz, Knopf-Feedback.
  */
 import { test } from 'node:test';
@@ -39,7 +39,7 @@ test('Punkt 10: limitAmountInput – BSV 8, USD/EUR 2, sats ganz; Einfügen, Kom
     }
   }
   // Desktop und Android identisch
-  const KH = require('../../kallubi-wallet-desktop/ui-helpers.js');
+  const KH = require('../../desktop/ui-helpers.js');
   for (const [raw, max, prev, dot] of [['0.123456789', 8, '', false], ['1.234,56', 2, '', false], ['12.', 0, '12', false], [',5', 8, '', true], ['1,2,', 8, '1,2', false], ['007,10', 2, '', false]] as const) {
     assert.equal(KH.limitAmountInput(raw, max, prev, dot), L(raw, max, prev, dot), raw);
   }
@@ -76,7 +76,7 @@ test('Punkt 11: Rückerstattungs-Hinweis mit Netz und Präfix; BSV-Adresse erkan
   assert.match(sw, /swErrIsBsv: 'Das ist eine BSV-Adresse\. Hier brauchst du deine \{c\}-Adresse\.'/);
   const scr = R('src/features/swap/SwapScreen.tsx');
   assert.match(scr, /testID="swap-refund-hint"/);
-  assert.match(scr, /const pr = refundProblem\(refund, coin, mine\);/); // Owner-OK B2: Live-Hinweis über refundProblem (enthält die BSV-Erkennung)
+  assert.match(scr, /const pr = refundProblem\(refund, coin, mine\);/); // Karl-OK B2: Live-Hinweis über refundProblem (enthält die BSV-Erkennung)
   assert.match(R('src/services/swap.ts'), /if \(!checkAddress\(a, coin\) && looksLikeBsvAddress\(a\)\) return 'bsv';/);
 });
 
@@ -128,7 +128,7 @@ test('Zusatz (Knöpfe bei offener Tastatur): Hinweis-Banner liegen über dem Inh
   assert.match(R('src/components/safe.tsx'), /keyboardShouldPersistTaps = 'handled'/);
 });
 
-test('Zusatz (Owner): Haupt-Knopf bei offener Tastatur in JEDEM Feld sichtbar – Rechnung kbLiftFor + Anmeldung der Knöpfe', async () => {
+test('Zusatz (Karl): Haupt-Knopf bei offener Tastatur in JEDEM Feld sichtbar – Rechnung kbLiftFor + Anmeldung der Knöpfe', async () => {
   const { kbLiftFor } = await import('../src/components/kbLift');
   // Feld oben (y 300), Knopf weit darunter (y 900–950), Tastatur ab 700, sichtbarer Bereich ab 80
   assert.equal(kbLiftFor({ y: 300, h: 50 }, [{ y: 900, h: 50 }], 700, 80), 212); // 950+12-700 = 262, Platz bis Feld 300-88 = 212 → Feld bleibt sichtbar
@@ -146,19 +146,19 @@ test('Zusatz (Owner): Haupt-Knopf bei offener Tastatur in JEDEM Feld sichtbar �
   assert.match(safe, /cur !== lastInput/); assert.match(safe, /keyboardDidHide[\s\S]*clearInterval\(poll\)/);
 });
 
-test('Owner-OK 21:39: ChangeNOW-Hinweis (Hashrate) – Wortlaut DE/EN genau, unter dem Betrag bei Ziel BSV, im Status-Fenster, nicht wegklickbar', async () => {
+test('Karl-OK 21:39: ChangeNOW-Hinweis (Hashrate) – Wortlaut DE/EN genau, unter dem Betrag bei Ziel BSV, im Status-Fenster, nicht wegklickbar', async () => {
   const { sw } = await import('../src/i18n/swap');
   assert.equal(sw('EN', 'swHashNote' as any), 'Please note: due to the low network hash rate, the exchange process might take up to 2 days. Around 250 confirmations are necessary for the deposit to be fully completed. Thank you for understanding.');
   assert.equal(sw('DE', 'swHashNote' as any), 'Bitte beachte: Wegen der niedrigen Netzwerk-Hashrate kann der Tausch bis zu 2 Tage dauern. Für den vollständigen Abschluss der Einzahlung sind etwa 250 Bestätigungen nötig. Danke für dein Verständnis.');
   assert.equal(sw('DE', 'swHashSrc' as any), 'Quelle: ChangeNOW'); assert.equal(sw('EN', 'swHashSrc' as any), 'Source: ChangeNOW');
   const s = R('src/features/swap/SwapScreen.tsx');
-  assert.match(s, /testID="swap-amount"[\s\S]{0,400}\{dir !== 'out' \? <HashNote L=\{L\} testID="swap-hash-note" \/> : null\}/);
+  assert.match(s, /testID="swap-amount"[\s\S]{0,800}\{dir !== 'out' \? <HashNote L=\{L\} testID="swap-hash-note" \/> : null\}/);
   assert.match(s, /active\.to === 'bsv' \? <HashNote L=\{L\} testID="swap-hash-note-active" \/>/);
   const comp = s.slice(s.indexOf('function HashNote'), s.indexOf('export default function SwapScreen'));
   assert.match(comp, /information-circle-outline/); assert.doesNotMatch(comp, /onPress|Check|Tap/);
   assert.match(s, /hashNote: \{ borderWidth: 1, borderColor: colors\.gold/); assert.match(s, /swRateNote/);
   // gleich wie Desktop
-  const d = fs.readFileSync(path.join(__dirname, '../../kallubi-wallet-desktop/ui-r4.js'), 'utf8');
+  const d = fs.readFileSync(path.join(__dirname, '../../desktop/ui-r4.js'), 'utf8');
   assert.ok(d.includes(sw('DE', 'swHashNote' as any)) && d.includes(sw('EN', 'swHashNote' as any)));
 });
 

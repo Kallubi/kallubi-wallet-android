@@ -77,7 +77,7 @@ test('Gate/Anzeige: Haftungs-Hinweis liegt vor der App, Einstellungen verlinken 
 });
 
 test('Exodus-BSV: m/44\'/236\'/0\'/0/0 ist Teil des automatischen Scans (Gap 200, Kette 0+1) – bekannter Vektor', () => {
-  // Vektor: offizieller BIP39-Testvektor auf dem Exodus-BSV-Pfad (unabhängig nachgerechnet in tests/bip44-path-vector.test.ts)
+  // Vektor: offizieller BIP39-Testvektor auf dem Exodus-BSV-Pfad (separat nachgerechnet in tests/bip44-path-vector.test.ts)
   const M = 'abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon about';
   const d = new HdDeriver(M, '', 'main');
   assert.equal(d.address("m/44'/236'/0'/0/0"), '1K6LZdwpKT5XkEZo2T2kW197aMXYbYMc4f');

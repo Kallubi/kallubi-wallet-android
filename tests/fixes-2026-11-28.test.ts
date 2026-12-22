@@ -22,7 +22,8 @@ test('Offline: Standard = Wallet-Regel „normal“ (100 sat/kB + 10 %, mind. 50
 });
 
 test('Offline-Bündel ist identisch mit dem der Desktop-Wallet (gleiche Gebührenregel überall)', () => {
-  const desk = process.env.KALLUBI_DESKTOP || path.join(ROOT, '..', '..', 'kallubi-desktop-r6');
+  const sib = path.join(ROOT, '..', 'desktop'); // Desktop-Quelle im selben Arbeitsordner
+  const desk = process.env.KALLUBI_DESKTOP || (fs.existsSync(path.join(sib, 'vendor/kallubi-offline/kallubi-offline.js')) ? sib : path.join(ROOT, '..', '..', 'kallubi-desktop-r6'));
   const a = path.join(ROOT, 'src/vendor/kallubi-offline/kallubi-offline.js');
   const b = path.join(desk, 'vendor/kallubi-offline/kallubi-offline.js');
   if (!fs.existsSync(b)) return; // Desktop-Quelle nicht daneben (frischer Klon)

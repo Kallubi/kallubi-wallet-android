@@ -1,3 +1,4 @@
+import { isLang, type Lang } from '@/i18n/lang';
 import { Platform } from 'react-native';
 import * as SecureStore from 'expo-secure-store';
 import { DEEP_SCAN_OPTIONS, GAP_LIMIT_RECEIVE, AUTO_LOCK_CHOICES, AUTO_LOCK_DEFAULT_MIN } from '../config/wallet';
@@ -54,20 +55,24 @@ async function writePref(key: string, value: string): Promise<void> {
   }
 }
 
-/** Gerätesprache: Deutsch, wenn das Handy auf Deutsch steht, sonst Englisch. */
-export function deviceLang(): 'DE' | 'EN' {
+/** Gerätesprache: Deutsch, wenn das Handy auf Deutsch steht, sonst Englisch.
+ *  i18n-105: eine unterstützte Systemsprache (zh, es, pt, ru, fr, ja, ko, tr, id, vi) wird verwendet, sonst Englisch. */
+export function deviceLang(): Lang {
   try {
     const loc = Intl.DateTimeFormat().resolvedOptions().locale || '';
-    return /^de\b/i.test(loc) ? 'DE' : 'EN';
+    if (/^de\b/i.test(loc)) return 'DE';
+    const code = loc.toLowerCase().split(/[-_]/)[0];
+    const map: Record<string, Lang> = { zh: 'zh-Hans', es: 'es', pt: 'pt-BR', ru: 'ru', fr: 'fr', ja: 'ja', ko: 'ko', tr: 'tr', id: 'id', in: 'id', vi: 'vi' };
+    return map[code] ?? 'EN';
   } catch {
     return 'EN';
   }
 }
-export async function getLangPref(): Promise<'DE' | 'EN'> {
+export async function getLangPref(): Promise<Lang> {
   const v = await readPref(LANG_KEY);
-  return v === 'DE' || v === 'EN' ? v : deviceLang();
+  return isLang(v) ? (v as Lang) : deviceLang();
 }
-export const setLangPref = (l: 'DE' | 'EN') => writePref(LANG_KEY, l);
+export const setLangPref = (l: Lang) => writePref(LANG_KEY, l);
 
 export async function getAdvancedPref(): Promise<boolean> {
   return (await readPref(ADV_KEY)) === '1';

@@ -1,3 +1,4 @@
+import type { Lang } from '@/i18n/lang';
 import React, { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
 import { AppState } from 'react-native';
 import { setActivityHandler } from '@/services/activity';
@@ -17,12 +18,14 @@ import { assertWifNetwork, createMnemonic, DEFAULT_PATH, deriveAddress, isValidS
 import { electrumWords, isElectrumSecret } from '@/services/electrum';
 import { PrivateKey } from '@bsv/sdk';
 import { newWalletId, parseImportFileAsync } from '@/services/importFile';
-import { collectFunds, clearFundsSession, MAX_EXTRA_PATHS } from '@/services/walletFunds';
+import { checkReceive as checkReceiveSvc, collectFunds, clearFundsSession, MAX_EXTRA_PATHS, receiveInfoLocal } from '@/services/walletFunds';
+import type { ReceiveInfo } from '@/services/hdReceive';
 import { loadLastBal, removeLastBal, saveLastBal } from '@/services/balanceStore';
 import { assertNewPassphrase, pwLength } from '@/services/passphrase';
 import type { WalletCtx } from '@/services/hdChange';
 import { fetchPrices, Prices } from '@/services/fiat';
 import { AFTER_SEND_REFRESH_MS, BALANCE_POLL_MS, balanceAfterSend, createLatestGuard } from '@/services/balance';
+import { coversPaths, createLoadGate, mayCommit, mergePaths, shouldCommit } from '@/services/balanceLoad';
 import { Currency, getCurrencyPref, getHideAmountsPref, setCurrencyPref, setHideAmountsPref , deviceLang, getAdvancedPref, getAutoLockPref, getLangPref, getNetworkPref, setNetworkPref, setAdvancedPref, setAutoLockPref, setLangPref } from '@/services/settings';
 
 /** r2: Name für eine neue Wallet ohne eingegebenen Namen (nächste freie Nummer). */
@@ -37,14 +40,17 @@ export { pwLength }; // r22: Passwort-Länge in Zeichen (services/passphrase.ts)
 
 type Secret = { mnemonic: string; passphrase: string };
 type Session = { wallet: StoredWallet; mnemonic: string; passphrase: string };
-function walletCtxOf(s: Session): WalletCtx {
-  return { mnemonic: s.mnemonic, passphrase: s.passphrase, path: s.wallet.path, address: s.wallet.address, net: walletNet(s.wallet), extraPaths: s.wallet.knownPaths };
+function walletCtxOf(s: Session, stored?: StoredWallet[]): WalletCtx {
+  // Saldo-Fix: gemerkte Pfade aus der Sitzung UND aus dem Speicher (nach Wiederherstellen/Entsperren immer dabei)
+  const st = Array.isArray(stored) ? stored.find((x) => x.id === s.wallet.id) : undefined;
+  const extra = mergePaths(s.wallet.knownPaths, st?.knownPaths).filter((p) => p !== s.wallet.path);
+  return { mnemonic: s.mnemonic, passphrase: s.passphrase, path: s.wallet.path, address: s.wallet.address, net: walletNet(s.wallet), extraPaths: extra };
 }
 
 type Ctx = {
   ready: boolean;
-  lang: 'DE' | 'EN';
-  setLang: (l: 'DE' | 'EN') => void;
+  lang: Lang;
+  setLang: (l: Lang) => void;
   /** nur die Wallets des gewählten Netzes */
   wallets: StoredWallet[];
   /** r3: gewähltes Netz (Mainnet/Testnet) */
@@ -57,6 +63,10 @@ type Ctx = {
   lastCreatedWords: string | null;
   clearLastCreatedWords: () => void;
   sats: number | null;
+  /** 1.0.5: address for the receive screen (rotating for HD wallets, otherwise the fixed wallet address); null = locked */
+  receive: ReceiveInfo | null;
+  /** 1.0.5: light check of the shown receive address (one bulk request); on advance the balance is reloaded */
+  checkReceive: () => Promise<void>;
   /** Nachtrag 9: Zeitpunkt des angezeigten vollständigen Stands (ms); null = keiner */
   balAt: number | null;
   /** Nachtrag 9: true = angezeigter Betrag ist der letzte vollständige Stand (wird aktualisiert bzw. Abruf gerade gescheitert) */
@@ -79,11 +89,11 @@ type Ctx = {
   /** r2: zählt jede Aktualisierung (Übersicht + Verlauf nutzen denselben Auslöser) */
   chainTick: number;
   /** r2: Guthaben + Verlauf neu laden */
-  refreshAll: () => Promise<void>;
+  refreshAll: (force?: boolean) => Promise<void>;
   /** r2: nach erfolgreichem Senden sofort Guthaben anpassen und mehrfach nachladen */
   noteSent: (totalSats: number) => void;
   error: string | null;
-  refreshMeta: () => Promise<void>;
+  refreshMeta: (force?: boolean) => Promise<void>;
   createAndUnlock: (name: string, password: string, passphrase?: string, words?: 12 | 24) => Promise<void>;
   /** r2: Seed nur erzeugen (noch NICHT speichern) – gespeichert wird erst nach der Seed-Kontrolle */
   prepareMnemonic: (words?: 12 | 24) => string;
@@ -137,7 +147,7 @@ function unpack(raw: string): Secret {
 
 export function WalletProvider({ children }: { children: React.ReactNode }) {
   const [ready, setReady] = useState(false);
-  const [lang, setLangState] = useState<'DE' | 'EN'>(deviceLang());
+  const [lang, setLangState] = useState<Lang>(deviceLang());
   const [advanced, setAdvancedState] = useState(false);
   const [autoLockMin, setAutoLockState] = useState(5);
   const lastActive = useRef(Date.now());
@@ -152,6 +162,13 @@ export function WalletProvider({ children }: { children: React.ReactNode }) {
   sessionRef.current = session;
   const [lastCreatedWords, setLastCreatedWords] = useState<string | null>(null);
   const [sats, setSats] = useState<number | null>(null);
+  const [receive, setReceive] = useState<ReceiveInfo | null>(null);
+  const sessionIdRef = useRef<string | null>(null);
+  // N1b (16.12.): Sitzungszähler – steigt bei jedem Sperren, Entsperren und Wallet-Wechsel (auch dieselbe Wallet erneut).
+  const sessionSeqRef = useRef(0);
+  const seqSessionRef = useRef<Session | null>(session);
+  if (seqSessionRef.current !== session) { seqSessionRef.current = session; sessionSeqRef.current += 1; }
+  const sessionSeq = sessionSeqRef.current; // Zähler dieser Sitzung, beim Rendern festgehalten (loadMeta läuft evtl. erst später)
   const [balAt, setBalAt] = useState<number | null>(null);
   const [balStale, setBalStale] = useState(false);
   // Nachtrag 9: letzter VOLLSTÄNDIGER Stand dieser Sitzung (nie 0 aus einem Fehler) + zuletzt gemerkter Stand (sparsam schreiben)
@@ -165,6 +182,10 @@ export function WalletProvider({ children }: { children: React.ReactNode }) {
   const [error, setError] = useState<string | null>(null);
   const [chainTick, setChainTick] = useState(0);
   const guard = useRef(createLatestGuard());
+  const balGate = useRef(createLoadGate());
+  const walletsRef = useRef<StoredWallet[]>([]);
+  walletsRef.current = allWallets;
+  const lastCompleteRef = useRef<{ wid: string; complete: boolean } | null>(null);
   const afterSendTimers = useRef<ReturnType<typeof setTimeout>[]>([]);
 
   useEffect(() => {
@@ -191,7 +212,7 @@ export function WalletProvider({ children }: { children: React.ReactNode }) {
     setNetworkPref(next).catch(() => {});
   }, []);
 
-  const setLang = useCallback((l: 'DE' | 'EN') => {
+  const setLang = useCallback((l: Lang) => {
     setLangState(l);
     setLangPref(l);
   }, []);
@@ -233,9 +254,22 @@ export function WalletProvider({ children }: { children: React.ReactNode }) {
 
   // r24: schon gespeicherte, bei der Konto-Suche gefundene Pfade (nicht bei jedem Laden neu schreiben)
   const savedFound = useRef(new Set<string>());
-  const refreshMeta = useCallback(async () => {
+  const refreshMeta = useCallback(async (force = false) => {
     if (!session) return;
+    // Saldo-Fix: nur ein Ladevorgang; der 30-s-Takt überspringt statt den laufenden zu verwerfen
+    return balGate.current.run(() => loadMeta(), force);
+  }, [session, refreshPrices]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  const loadMeta = async () => {
+    if (!session) return;
+    // N1 (16.12.): vorgemerkter Nachlauf im alten Gate nach Sperren/Wechsel darf Ladekreis und Fehlerzeile der neuen Wallet nicht anfassen.
+    // Vor guard.next(), damit ein alter Nachlauf den laufenden Ladevorgang der neuen Wallet nicht verwirft.
+    if (sessionIdRef.current !== session.wallet.id) return;
+    // N1b: Sperren und sofort dieselbe Wallet wieder entsperren → alte Sitzung, auch wenn die Wallet-ID gleich ist.
+    if (sessionSeq !== sessionSeqRef.current || sessionRef.current !== session) return;
     const id = guard.current.next();
+    const loadWid = session.wallet.id; // F2: Ergebnis gilt nur für diese Wallet
+    const ok = () => mayCommit(guard.current.isLatest(id), sessionIdRef.current, loadWid) && sessionSeq === sessionSeqRef.current;
     setLoading(true);
     setError(null);
     try {
@@ -243,7 +277,8 @@ export function WalletProvider({ children }: { children: React.ReactNode }) {
       refreshPrices(55_000);
       // Guthaben = Summe der ausgebbaren UTXOs (inkl. lokaler Korrektur direkt nach dem Senden)
       // r4 (Runde 4): …über Empfangsadresse UND Wechselgeld-Adressen (…/1/i); Gap-Suche je Sitzung einmal
-      const f = await collectFunds(walletCtxOf(session));
+      const ctx = walletCtxOf(session, walletsRef.current);
+      const f = await collectFunds(ctx);
       const b = f.sats;
       // r24: neu bei der Konto-Suche gefundene Pfade dauerhaft merken (wie Desktop saveKnown) – nie einen gefundenen Pfad verlieren
       const fresh = f.found.filter((p) => !savedFound.current.has(session.wallet.id + '|' + p));
@@ -258,34 +293,57 @@ export function WalletProvider({ children }: { children: React.ReactNode }) {
         } catch { /* Speichern fehlgeschlagen: die Sitzung findet die Pfade beim nächsten Laden wieder */ }
       }
       // r2: nur die neueste Antwort zählt (eine ältere, langsame Antwort überschreibt nicht mehr den neuen Stand)
-      if (guard.current.isLatest(id)) {
+      // Saldo-Fix: vollständig nur, wenn mit allen jetzt gemerkten Pfaden gerechnet wurde
+      const nowPaths = walletCtxOf(session, walletsRef.current).extraPaths ?? [];
+      const complete = coversPaths([...(ctx.extraPaths ?? []), ...f.found], nowPaths);
+      const prevC = lastCompleteRef.current && lastCompleteRef.current.wid === session.wallet.id && lastGoodRef.current ? { sats: lastGoodRef.current.sats, complete: lastCompleteRef.current.complete } : null;
+      if (!complete && sessionIdRef.current === loadWid && sessionSeq === sessionSeqRef.current) balGate.current.run(() => loadMeta(), true).catch(() => {});
+      if (ok() && shouldCommit(prevC, { sats: b, complete })) {
         const at = Date.now();
         const wid = session.wallet.id;
+        lastCompleteRef.current = { wid, complete };
         setSats(b); setBalAt(at); setBalStale(false);
+        const wr = session.wallet;
+        setReceive(f.receive ?? { address: wr.address, path: wr.path, index: null, rotating: false });
         lastGoodRef.current = { wid, sats: b, at };
         const ls = lastSavedRef.current;
         if (!ls || ls.wid !== wid || ls.sats !== b || at - ls.at >= 5 * 60 * 1000) {
           lastSavedRef.current = { wid, sats: b, at };
-          saveLastBal(wid, b, at).catch(() => {}); // nur Anzeige beim nächsten Entsperren
+          if (complete) saveLastBal(wid, b, at).catch(() => {}); // nur Anzeige beim nächsten Entsperren; nur vollständige Stände
         }
       }
     } catch (e) {
       // Nachtrag 9 (gleich wie Desktop): gab es in dieser Sitzung schon einen VOLLSTÄNDIGEN Stand, bleibt er sichtbar („Stand: hh:mm“,
       // automatischer neuer Versuch über den 30-s-Takt). Nur ohne jeden Stand: Saldo UNBEKANNT (null) – nie 0.
-      if (guard.current.isLatest(id)) {
+      if (ok()) {
         const lg = lastGoodRef.current;
         if (lg && lg.wid === session.wallet.id) { setSats(lg.sats); setBalAt(lg.at); setBalStale(true); }
         else { setSats(null); setBalAt(null); setBalStale(false); }
         setError(e instanceof Error ? e.message : String(e));
       }
     } finally {
-      if (guard.current.isLatest(id)) setLoading(false);
+      if (ok()) setLoading(false);
     }
-  }, [session, refreshPrices]);
+  };
 
-  const refreshAll = useCallback(async () => {
+  const recvBusy = useRef(false);
+  const checkReceive = useCallback(async () => {
+    if (!session || recvBusy.current) return;
+    recvBusy.current = true;
+    const wid = session.wallet.id;
+    try {
+      const r = await checkReceiveSvc(walletCtxOf(session));
+      if (r.receive && sessionIdRef.current === wid && sessionRef.current === session) {
+        const nr = r.receive;
+        setReceive((cur) => (cur && cur.address === nr.address && cur.path === nr.path ? cur : nr));
+        if (r.advanced) refreshMeta(true).catch(() => {});
+      }
+    } catch { /* light check only – the balance is untouched; next try on the next tick */ } finally { recvBusy.current = false; }
+  }, [session, refreshMeta]);
+
+  const refreshAll = useCallback(async (force = false) => {
     setChainTick((n) => n + 1);
-    await refreshMeta();
+    await refreshMeta(force);
   }, [refreshMeta]);
 
   const noteSent = useCallback(
@@ -294,8 +352,8 @@ export function WalletProvider({ children }: { children: React.ReactNode }) {
       setSats((prev) => balanceAfterSend(prev, totalSats));
       setLoading(false);
       afterSendTimers.current.forEach(clearTimeout);
-      afterSendTimers.current = AFTER_SEND_REFRESH_MS.map((ms) => setTimeout(() => { refreshAll().catch(() => {}); }, ms));
-      refreshAll().catch(() => {});
+      afterSendTimers.current = AFTER_SEND_REFRESH_MS.map((ms) => setTimeout(() => { refreshAll(true).catch(() => {}); }, ms));
+      refreshAll(true).catch(() => {});
     },
     [refreshAll]
   );
@@ -303,7 +361,17 @@ export function WalletProvider({ children }: { children: React.ReactNode }) {
   useEffect(() => {
     setSats(null); setBalAt(null); setBalStale(false);
     lastGoodRef.current = null;
+    lastCompleteRef.current = null;
+    sessionIdRef.current = session ? session.wallet.id : null;
+    // F2: Sitzungswechsel → laufende Ladevorgänge der vorigen Wallet verwerfen; die neue Wallet wartet nicht auf deren Ende
+    guard.current.next();
+    balGate.current = createLoadGate();
+    setLoading(false);
+    setReceive(session ? { address: session.wallet.address, path: session.wallet.path, index: null, rotating: false } : null);
     if (!session) return;
+    // 1.0.5: rotating receive address from the saved cursor right away (no network); the balance load refines it
+    let live = true;
+    receiveInfoLocal(walletCtxOf(session)).then((ri) => { if (live) setReceive((cur) => (cur && cur.rotating ? cur : ri)); }).catch(() => {});
     // Nachtrag 9: gemerkten Stand sofort zeigen (ohne Netz), danach frisch laden
     const wid = session.wallet.id;
     loadLastBal(wid).then((b) => {
@@ -311,7 +379,8 @@ export function WalletProvider({ children }: { children: React.ReactNode }) {
       lastGoodRef.current = { wid, sats: b.sats, at: b.at };
       setSats((cur) => (cur == null ? b.sats : cur)); setBalAt((cur) => (cur == null ? b.at : cur)); setBalStale(true);
     }).catch(() => {});
-    refreshMeta();
+    refreshMeta(true);
+    return () => { live = false; };
   }, [session, refreshMeta]);
 
   // r2: im Vordergrund alle 30 s aktualisieren, und sofort beim Zurückkehren in die App
@@ -579,6 +648,9 @@ export function WalletProvider({ children }: { children: React.ReactNode }) {
       if (s) { (s as any).mnemonic = ''; (s as any).passphrase = ''; }
       return null;
     });
+    guard.current.next(); // F2: laufendes Laden der gesperrten Wallet darf nichts mehr anzeigen
+    sessionIdRef.current = null;
+    sessionSeqRef.current += 1; // N1b sofort
     clearFundsSession(); // r4 (Runde 4): abgeleitete Schlüssel/Sitzungswissen der Wechselgeld-Kette verwerfen
     setLastCreatedWords(null);
     setSats(null); setBalAt(null); setBalStale(false); lastGoodRef.current = null; // Nachtrag 9
@@ -600,7 +672,7 @@ export function WalletProvider({ children }: { children: React.ReactNode }) {
     };
   }, [session, autoLockMin, lock]);
 
-  // 1.0.4 (Owner 11.12.2026): App-Wechsel-Sperre wie HandCash – beim Verlassen der App SOFORT sperren
+  // 1.0.4 (Karl 11.12.2026): App-Wechsel-Sperre wie HandCash – beim Verlassen der App SOFORT sperren
   // (andere App, Startbildschirm, Bildschirm aus). Ausnahmen nur für App-eigene System-Dialoge
   // (Datei-/Ordner-Auswahl, Teilen, Kamera-Berechtigung, Biometrie, Update-Installation) – siehe services/appLock.ts.
   // Gesperrt wird schon beim Wechsel in den Hintergrund: beim Zurückkommen ist sofort der Sperrbildschirm da
@@ -647,10 +719,12 @@ export function WalletProvider({ children }: { children: React.ReactNode }) {
       network,
       setNetwork,
       session,
-      walletCtx: session ? walletCtxOf(session) : null,
+      walletCtx: session ? walletCtxOf(session, allWallets) : null,
       lastCreatedWords,
       clearLastCreatedWords: () => setLastCreatedWords(null),
       sats,
+      receive,
+      checkReceive,
       balAt,
       balStale,
       price,
@@ -698,6 +772,8 @@ export function WalletProvider({ children }: { children: React.ReactNode }) {
       session,
       lastCreatedWords,
       sats,
+      receive,
+      checkReceive,
       balAt,
       balStale,
       price,

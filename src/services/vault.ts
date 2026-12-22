@@ -37,7 +37,7 @@ export function parseDateInput(text: string): number | null {
 }
 
 /**
- * UI-Fix 2.12. (Owner Freigabe): Eigenes Datum + Uhrzeit. Uhrzeit „HH:MM“ (24 h, lokal); leer = 12:00 wie bisher.
+ * UI-Fix 2.12. (Karls Freigabe): Eigenes Datum + Uhrzeit. Uhrzeit „HH:MM“ (24 h, lokal); leer = 12:00 wie bisher.
  * Ungültig → null.
  */
 export function parseDateTimeInput(dateText: string, timeText: string): number | null {
@@ -54,7 +54,7 @@ export function parseDateTimeInput(dateText: string, timeText: string): number |
   return Math.floor(d.getTime() / 1000);
 }
 
-/** Frühestes Ende ab jetzt: 1 Minute (Owner Freigabe 2.12., z. B. zum Testen; vorher 1 Stunde). */
+/** Frühestes Ende ab jetzt: 1 Minute (Karls Freigabe 2.12., z. B. zum Testen; vorher 1 Stunde). */
 export const VAULT_MIN_LEAD_MS = 60_000;
 
 export type VaultInput = { name: string; sats: number; unlockUnix: number; goalSats?: number | null };

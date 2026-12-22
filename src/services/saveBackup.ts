@@ -4,6 +4,7 @@
  * Der Inhalt ist derselbe verschlüsselte JSON-Text wie beim Teilen; es wird nichts Unverschlüsseltes geschrieben.
  */
 import { withSystemDialog } from './appLock';
+import { lx } from '@/i18n/lang';
 
 export type SafLike = {
   requestDirectoryPermissionsAsync: (initialUri?: string | null) => Promise<{ granted: boolean; directoryUri?: string }>;
@@ -58,8 +59,8 @@ export async function saveBackupToFolder(saf: SafLike, body: string, fileName: s
   return { status: 'saved', name: nameFromUri(uri, fileName), uri };
 }
 
-export function saveErrorText(de: boolean, e: unknown): string {
+export function saveErrorText(de: boolean | string, e: unknown): string {
   const m = e instanceof Error ? e.message : String(e);
-  if (/permission|denied|EACCES|SecurityException/i.test(m)) return de ? 'Keine Berechtigung für diesen Ordner. Bitte einen anderen Ordner wählen (z. B. Downloads oder Dokumente).' : 'No permission for this folder. Please pick another folder (e.g. Downloads or Documents).';
-  return de ? 'Speichern nicht möglich. Bitte einen anderen Ordner wählen oder „Teilen“ benutzen.' : 'Could not save. Please pick another folder or use “Share”.';
+  if (/permission|denied|EACCES|SecurityException/i.test(m)) return lx(typeof de === 'string' ? de : (de ? 'DE' : 'EN'), "inline.savebackup.01", ('Keine Berechtigung für diesen Ordner. Bitte einen anderen Ordner wählen (z. B. Downloads oder Dokumente).'), ('No permission for this folder. Please pick another folder (e.g. Downloads or Documents).'));
+  return lx(typeof de === 'string' ? de : (de ? 'DE' : 'EN'), "inline.savebackup.02", ('Speichern nicht möglich. Bitte einen anderen Ordner wählen oder „Teilen“ benutzen.'), ('Could not save. Please pick another folder or use “Share”.'));
 }

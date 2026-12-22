@@ -29,11 +29,13 @@ import { activeLockedSats, loadLocks } from '@/services/locks';
 import { copyWithAutoClear } from '@/services/clipboard';
 import { errText } from '@/i18n/errors';
 import { formatBsvDisplay } from '@/services/bsvAmount';
-import { ownAddressesLocal } from '@/services/walletFunds';
+import { checkReceive, ownAddressesLocal, receiveInfoLocal } from '@/services/walletFunds';
 import { SWAP_COIN_DATA } from '@/services/swapCoins';
 import { CoinPicker } from './CoinPicker';
 import { modalCardBox, useModalPad } from '@/components/safe';
 import { limitAmountInput } from '@/services/amountInput';
+import { lx } from '@/i18n/lang';
+import { dateLocale } from '@/i18n/locale';
 
 // UI-Fix 2.12.2026: alle Coins/Netze aus der gemeinsamen Liste (gleich wie Desktop); Anzeige als Auswahlmenü (CoinPicker)
 const SYM_COUNT: Record<string, number> = SWAP_COIN_DATA.coins.reduce((m, c) => { m[c.sym] = (m[c.sym] ?? 0) + 1; return m; }, {} as Record<string, number>);
@@ -51,7 +53,7 @@ function fmtNum(v: unknown, d = 8): string {
   return n.toFixed(d).replace(/\.?0+$/, '') || '0';
 }
 
-/** Owner-OK 3.12. 21:39: Hinweis von ChangeNOW (EN-Wortlaut genau wie ChangeNOW, changenow.io/exchange?from=btc&to=bsv, 3.12.2026) – immer sichtbar, wenn das Ziel BSV ist; nicht wegklickbar */
+/** Karl-OK 3.12. 21:39: Hinweis von ChangeNOW (EN-Wortlaut genau wie ChangeNOW, changenow.io/exchange?from=btc&to=bsv, 3.12.2026) – immer sichtbar, wenn das Ziel BSV ist; nicht wegklickbar */
 function HashNote({ L, testID }: { L: (k: any) => string; testID: string }) {
   return (
     <View testID={testID} style={styles.hashNote}>
@@ -66,14 +68,31 @@ function HashNote({ L, testID }: { L: (k: any) => string; testID: string }) {
 
 export default function SwapScreen() {
   const modalPad = useModalPad(); // UI-Fix 2.12.: Dialoge frei von Status-/Navigationsleiste
-  const { session, walletCtx, lang, sats, refreshMeta, prices, currency, hideAmounts, network } = useWallet();
+  const { session, walletCtx, lang, sats, refreshMeta, prices, currency, hideAmounts, network, receive } = useWallet();
   const R = useR4();
   const { ask: askReAuth, node: reAuthNode } = useReAuth();
   const [base] = useState(SWAP_BASE);
   const client = useMemo(() => createSwapClient(undefined, base), [base]);
   const L = (k: Parameters<typeof sw>[1], v?: Record<string, string | number>) => sw(lang, k, v);
-  const own = session?.wallet.address ?? '';
-  // Owner-OK B2: alle eigenen Adressen (ohne Netz) – im Rückerstattungs-/Zielfeld abgelehnt
+  const own = session?.wallet.address ?? ''; // wallet identity: refund for sell, Spar-Tresor locks, swap records
+  // 1.0.5: a buy pays out to the current rotating receive address (same as the Receive screen)
+  const payoutShown = receive && receive.rotating && receive.address ? receive.address : own;
+  /** every own address right now (main, rotated receive up to cursor+gap, change, known paths) – no network */
+  const ownNow = async (): Promise<Set<string>> => {
+    const set = new Set<string>(own ? [own] : []);
+    const c = ctxRef.current;
+    if (c) { try { (await ownAddressesLocal(c)).forEach((a) => set.add(a)); } catch { /* main address at least */ } }
+    return set;
+  };
+  /** payout for a new buy: light chain check first; on error the last known receive address (always an own address) */
+  const payoutNow = async (mineNow: Set<string>): Promise<string> => {
+    const c = ctxRef.current;
+    if (!c) return own;
+    let a = '';
+    try { a = (await checkReceive(c)).receive?.address ?? ''; } catch { try { a = (await receiveInfoLocal(c)).address; } catch { a = ''; } }
+    return a && mineNow.has(a) ? a : own;
+  };
+  // Karl-OK B2: alle eigenen Adressen (ohne Netz) – im Rückerstattungs-/Zielfeld abgelehnt
   const [mine, setMine] = useState<string[]>([]);
   const ctxRef = useRef(walletCtx); ctxRef.current = walletCtx;
   const nKnown = session?.wallet.knownPaths?.length ?? 0;
@@ -180,7 +199,7 @@ export default function SwapScreen() {
   const refreshStatus = useCallback(async (id: string) => {
     try {
       const recNow = (await loadSwaps()).find((x) => x.id === id);
-      const st = checkStatusFor(await client.status(id, recNow?.provider ?? 'changenow'), id, own);
+      const st = checkStatusFor(await client.status(id, recNow?.provider ?? 'changenow'), id, await ownNow());
       setStatus(st);
       const rec = (await loadSwaps()).find((x) => x.id === id);
       if (rec && st.status && st.status !== rec.status) setHistory(await upsertSwap({ ...rec, status: st.status }));
@@ -207,8 +226,8 @@ export default function SwapScreen() {
     setErr(null);
     // r4 Buy-Runde: Kauf nur im Mainnet; Verkauf nur, wenn Build-Flag UND Proxy ihn freigeben (nie über einen alten Zustand)
     if (creatingRef.current) return;
-    if (network !== 'main') return setErr(lang === 'DE' ? 'Kaufen ist nur im Mainnet möglich.' : 'Buying is only available on Mainnet.');
-    if (dir === 'out' && !sellOn) return setErr(lang === 'DE' ? 'Verkaufen ist nicht verfügbar.' : 'Selling is not available.');
+    if (network !== 'main') return setErr(lx(lang, "inline.swapscreen.01", ('Kaufen ist nur im Mainnet möglich.'), ('Buying is only available on Mainnet.')));
+    if (dir === 'out' && !sellOn) return setErr(lx(lang, "inline.swapscreen.02", ('Verkaufen ist nicht verfügbar.'), ('Selling is not available.')));
     if (!agree) return setErr(L('swErrAgree'));
     let amt: string;
     try {
@@ -223,7 +242,7 @@ export default function SwapScreen() {
     } else if (!refund.trim()) {
       return setErr(L('swErrRefundReq', { c: tick(coin) })); // RC1: Pflichtfeld (gleich wie Desktop)
     } else if (refundProblem(refund, coin, mine) === 'own') {
-      // Owner-OK B2: eigene Wallet-Adresse nie als Rückerstattung (BSV „1…“ gilt formal auch als BTC/BCH-Altadresse)
+      // Karl-OK B2: eigene Wallet-Adresse nie als Rückerstattung (BSV „1…“ gilt formal auch als BTC/BCH-Altadresse)
       return setErr(L('swErrRefundMine', { c: tick(coin) }));
     } else if (!checkAddress(refund.trim(), coin)) {
       // R3 (Punkt 11): eigene, klare Meldung, wenn eine BSV-Adresse eingetragen wurde (Prüfung selbst unverändert)
@@ -237,7 +256,11 @@ export default function SwapScreen() {
     creatingRef.current = true;
     setCreating(true);
     try {
-      const body = buildCreate({ from, to, amount: amt, address: dest, refundAddress: refund }, own, network);
+      const mineNow = await ownNow();
+      if (dir === 'out' && mineNow.has(dest.trim())) throw new Error(L('swErrOwn'));
+      if (dir !== 'out' && refundProblem(refund, coin, mineNow) === 'own') throw new Error(L('swErrRefundMine', { c: tick(coin) }));
+      const payTo = to === 'bsv' ? await payoutNow(mineNow) : own; // sell (off in this build): refund stays the main address
+      const body = buildCreate({ from, to, amount: amt, address: dest, refundAddress: refund }, payTo, network, mineNow);
       const res = await client.create(body);
       checkCreated(res, body);
       const rec: SwapRecord = {
@@ -266,7 +289,7 @@ export default function SwapScreen() {
     try {
       if (active.demo) throw new Error(L('swDemoPay'));
       if (!sellOn || active.from !== 'bsv') throw new Error('Swap: sell_disabled');
-      const st = checkStatusFor(await client.status(active.id, active.provider ?? 'changenow'), active.id, own);
+      const st = checkStatusFor(await client.status(active.id, active.provider ?? 'changenow'), active.id, await ownNow());
       const dep = depositFromStatus(st, own, { payinAddress: active.payinAddress, sats: active.sats });
       const plan = await planSendFee(walletCtx!, dep.satoshis, 1, FEE_RATE_DEFAULT);
       const locked = activeLockedSats(await loadLocks(), own);
@@ -295,7 +318,7 @@ export default function SwapScreen() {
     try {
       // nochmal frisch prüfen, direkt vor dem Senden
       if (!sellOn) throw new Error('Swap: sell_disabled');
-      const st = checkStatusFor(await client.status(active.id, active.provider ?? 'changenow'), active.id, own);
+      const st = checkStatusFor(await client.status(active.id, active.provider ?? 'changenow'), active.id, await ownNow());
       const dep = depositFromStatus(st, own, { payinAddress: active.payinAddress, sats: active.sats });
       if (dep.address !== payInfo.address || dep.satoshis !== payInfo.satoshis) throw new Error('Swap: Daten haben sich geändert – abgebrochen');
       const res = await sendBsv({
@@ -307,7 +330,7 @@ export default function SwapScreen() {
       });
       setHistory(await upsertSwap({ ...active, depositTxid: res.txid }));
       setPayOpen(false);
-      refreshMeta().catch(() => {});
+      refreshMeta(true).catch(() => {});
     } catch (e) {
       setErr(errText(lang, e));
       setPayOpen(false);
@@ -320,7 +343,7 @@ export default function SwapScreen() {
 
   return (
     <Screen testID="swap" kbBar={<Btn testID="swap-create-kb" title={L('swCreate')} busy={creating} disabled={!!cfgErr || !cfg || inactive} onPress={create} />}>
-      <Header title={sellOn ? (lang === 'DE' ? 'Tauschen' : 'Swap') : R('swBuyTitle')} sub={sellOn ? L('swSub') : R('swBuyOnly')} />
+      <Header title={sellOn ? (lx(lang, "inline.swapscreen.03", ('Tauschen'), ('Swap'))) : R('swBuyTitle')} sub={sellOn ? L('swSub') : R('swBuyOnly')} />
       <Notice kind="info" title={R('swThird', { p: P.name })} testID="swap-third">{R('swThirdNote', { p: P.name })}</Notice>
       {demo ? <Notice kind="warn" title={L('swDemo')} testID="swap-demo">{L('swHintDemo')}</Notice> : null}
       {cfgErr ? (
@@ -398,6 +421,10 @@ export default function SwapScreen() {
         <CoinPicker coins={coins} value={ci?.id ?? coin} onChange={(id) => { setCoin(id); setErr(null); }} lang={lang} />
         <Field testID="swap-amount" label={dir === 'out' ? L('swAmtOut') : L('swAmtIn', { c: tick(coin) })} value={amount}
           onChangeText={(v) => setAmount((p) => limitAmountInput(v, amtDec, p, true))} keyboardType="decimal-pad" placeholder="0.0" style={{ fontFamily: mono, fontSize: 18 }} />
+        {/* Vorschlag Kaufen-Tastatur: kurze Schätzzeile direkt unter dem Betrag (bleibt bei offener Tastatur sichtbar); die volle Schätzung unten bleibt */}
+        {quote && !inactive && !quoting ? (
+          <Text style={ui.hint} testID="swap-quote-inline" numberOfLines={1}>≈ {fmtNum(quote.toAmount)} {tick(to)}</Text>
+        ) : null}
         {dir !== 'out' ? <HashNote L={L} testID="swap-hash-note" /> : null}
         {dir === 'out' ? (
           <>
@@ -407,7 +434,7 @@ export default function SwapScreen() {
         ) : (
           <>
             <Text style={styles.label}>{L('swPayout')}</Text>
-            <Text style={styles.addr}>{own}</Text>
+            <Text style={styles.addr} testID="swap-payout-addr">{payoutShown}</Text>
             <Field testID="swap-refund" label={L('swRefund', { c: tick(coin) })} value={refund} onChangeText={setRefund} mono placeholder="…" />
             {(() => {
               const ri = refundInfo(coin);
@@ -438,7 +465,7 @@ export default function SwapScreen() {
                 const bsvAmt = from === 'bsv' ? Number(quote.fromAmount ?? amount) : Number(quote.toAmount);
                 // R3 (Punkt 12): USD immer zusätzlich zur gewählten Währung, z. B. „≈ 10.03 $ · 8.71 €“ (Live-Kurs)
                 const f = Number.isFinite(bsvAmt) && bsvAmt > 0 ? (hideAmounts ? '≈ ' + MASK : swapValueText(Math.round(bsvAmt * 1e8), prices, currency, lang)) : null;
-                return f ? <KV k={lang === 'DE' ? 'Wert (BSV-Seite)' : 'Value (BSV side)'} v={f} /> : null;
+                return f ? <KV k={lx(lang, "inline.swapscreen.04", ('Wert (BSV-Seite)'), ('Value (BSV side)'))} v={f} /> : null;
               })()}
               <KV k={L('swMin')} v={quote.minAmount != null ? `${fmtNum(quote.minAmount)} ${tick(from)}` : '—'} />
               <KV k={L('swTime')} v={quote.speed ? L('swMinutes', { t: String(quote.speed).replace('-', '–') }) : '—'} />
@@ -461,7 +488,7 @@ export default function SwapScreen() {
 
       <Notice kind="info" title={L('swInfoT')}>
         <View style={{ gap: 4 }}>
-          {(['swInfo1', 'swInfo2', 'swInfo3', 'swInfo4'] as const).map((k) => <Text key={k} style={styles.bullet}>• {L(k, { p: sellOn ? (lang === 'DE' ? 'Kauf: ChangeNOW, Verkauf: Exolix' : 'buying: ChangeNOW, selling: Exolix') : 'ChangeNOW' })}</Text>)}
+          {(['swInfo1', 'swInfo2', 'swInfo3', 'swInfo4'] as const).map((k) => <Text key={k} style={styles.bullet}>• {L(k, { p: sellOn ? (lx(lang, "inline.swapscreen.05", ('Kauf: ChangeNOW, Verkauf: Exolix'), ('buying: ChangeNOW, selling: Exolix'))) : 'ChangeNOW' })}</Text>)}
         </View>
       </Notice>
 
@@ -472,7 +499,7 @@ export default function SwapScreen() {
           <Tap key={h.id} style={styles.hist} onPress={() => { Keyboard.dismiss(); setActiveId(h.id); }}>
             <View style={{ flex: 1 }}>
               <Text style={styles.histT}>{fmtNum(h.amount)} {tick(h.from)} → {tick(h.to)}{h.demo ? ' · DEMO' : ''}</Text>
-              <Text style={ui.hint}>{new Date(h.createdAt).toLocaleString(lang === 'DE' ? 'de-DE' : 'en-GB')} · {h.id}</Text>
+              <Text style={ui.hint}>{new Date(h.createdAt).toLocaleString(dateLocale(lang))} · {h.id}</Text>
             </View>
             <Text style={styles.badge}>{swStatus(lang, h.status)}</Text>
           </Tap>
@@ -491,12 +518,12 @@ export default function SwapScreen() {
                 <Text style={styles.label}>{L('swDepAddr')}</Text>
                 <Text style={styles.addr}>{payInfo.address}</Text>
                 <KV k={L('swDepAmt')} v={`${formatBsvDisplay(payInfo.satoshis, lang)} BSV`} strong />
-                <KV k={lang === 'DE' ? 'Netzgebühr (Auto)' : 'Network fee (auto)'} v={`${payInfo.fee} sats`} />
+                <KV k={lx(lang, "inline.swapscreen.06", ('Netzgebühr (Auto)'), ('Network fee (auto)'))} v={`${payInfo.fee} sats`} />
               </>
             ) : null}
             <View style={ui.row}>
-              <Btn kind="ghost" style={{ flex: 1 }} title={lang === 'DE' ? 'Abbrechen' : 'Cancel'} disabled={paying} onPress={() => setPayOpen(false)} />
-              <Btn style={{ flex: 1 }} title={lang === 'DE' ? 'Jetzt senden' : 'Send now'} busy={paying} onPress={doPay} />
+              <Btn kind="ghost" style={{ flex: 1 }} title={lx(lang, "inline.index.15", ('Abbrechen'), ('Cancel'))} disabled={paying} onPress={() => setPayOpen(false)} />
+              <Btn style={{ flex: 1 }} title={lx(lang, "inline.swapscreen.07", ('Jetzt senden'), ('Send now'))} busy={paying} onPress={doPay} />
             </View>
           </View>
         </View>

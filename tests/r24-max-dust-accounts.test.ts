@@ -69,14 +69,15 @@ function fakeCoins(d: HdDeriver, spec: [string, number[]][]) {
 }
 function mockAndroid(fc: ReturnType<typeof fakeCoins>, onRaw: (raw: string) => void) {
   const c = chain as any;
-  const orig = { u: c.fetchAddressUtxos, ur: c.fetchAddressUtxosRaw, bb: c.fetchBalancesBulk, au: c.fetchAddressesUsed, bulk: c.fetchRawTxHexBulk, bc: c.broadcastTx };
+  const orig = { u: c.fetchAddressUtxos, ur: c.fetchAddressUtxosRaw, urb: c.fetchAddressUtxosRawBulk, bb: c.fetchBalancesBulk, au: c.fetchAddressesUsed, bulk: c.fetchRawTxHexBulk, bc: c.broadcastTx };
   c.fetchAddressUtxos = async (x: string) => (fc.UTXO.get(x) ?? []).map((u) => ({ ...u }));
   c.fetchAddressUtxosRaw = c.fetchAddressUtxos;
+  c.fetchAddressUtxosRawBulk = async (xs: string[]) => new Map(xs.map((x) => [x, (fc.UTXO.get(x) ?? []).map((u) => ({ ...u }))]));
   c.fetchBalancesBulk = async (xs: string[]) => new Map(xs.map((x) => [x, fc.FUND.get(x) ?? 0]));
   c.fetchAddressesUsed = async (xs: string[]) => new Map(xs.map((x) => [x, fc.FUND.has(x) ? 1 : 0]));
   c.fetchRawTxHexBulk = async (ids: string[]) => new Map(ids.map((x) => [x.toLowerCase(), fc.SRC.get(x) as string]));
   c.broadcastTx = async (raw: string) => { onRaw(raw); throw Object.assign(new Error('HTTP 400 test – nicht senden'), { code: 'TEST_NO_SEND' }); };
-  return () => Object.assign(c, { fetchAddressUtxos: orig.u, fetchAddressUtxosRaw: orig.ur, fetchBalancesBulk: orig.bb, fetchAddressesUsed: orig.au, fetchRawTxHexBulk: orig.bulk, broadcastTx: orig.bc });
+  return () => Object.assign(c, { fetchAddressUtxos: orig.u, fetchAddressUtxosRaw: orig.ur, fetchAddressUtxosRawBulk: orig.urb, fetchBalancesBulk: orig.bb, fetchAddressesUsed: orig.au, fetchRawTxHexBulk: orig.bulk, broadcastTx: orig.bc });
 }
 
 test('r24 (1) „Alles senden“ lässt 1-sat-Ordinals und Kleinstmünzen liegen; TX Byte für Byte = Desktop', async (t) => {

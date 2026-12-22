@@ -13,6 +13,7 @@ import { SEED_AUTO_HIDE_MS } from '@/config/wallet';
 import { errText } from '@/i18n/errors';
 import { r4 } from '@/i18n/r4';
 import { Tap } from '@/components/Tap';
+import { lx } from '@/i18n/lang';
 
 export function SeedWords({ words, testID }: { words: string[]; testID?: string }) {
   return (
@@ -30,7 +31,7 @@ export function SeedWords({ words, testID }: { words: string[]; testID?: string 
 export default function SeedBackup({
   lang, mnemonic, passphrase, onBack, onConfirmed, onLater,
 }: {
-  lang: 'DE' | 'EN'; mnemonic: string; passphrase: string; onBack: () => void; onConfirmed: () => Promise<void>;
+  lang: string; mnemonic: string; passphrase: string; onBack: () => void; onConfirmed: () => Promise<void>;
   /** r4: Wallet jetzt speichern, Sicherung später (Erinnerung bleibt, bis das Quiz bestanden ist) */
   onLater?: () => Promise<void>;
 }) {
@@ -155,7 +156,7 @@ export default function SeedBackup({
           {err ? <Text style={ui.err}>{err}</Text> : null}
         </>
       ) : null}
-      <Btn kind="link" title={lang === 'DE' ? '← Zurück (nichts wird gespeichert)' : '← Back (nothing is saved)'} onPress={() => { Keyboard.dismiss(); onBack(); }} />
+      <Btn kind="link" title={lx(lang, "inline.seedbackup.01", ('← Zurück (nichts wird gespeichert)'), ('← Back (nothing is saved)'))} onPress={() => { Keyboard.dismiss(); onBack(); }} />
     </Screen>
   );
 }

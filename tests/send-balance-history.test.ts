@@ -54,6 +54,9 @@ function mockServer(sources: { txid: string; hex: string; value: number }[]) {
       return json(ids.map((id) => ({ txid: id, hex: sources.find((s) => s.txid === id)?.hex })));
     }
     if (url.includes('/history')) return json({ result: [] });
+    // 1.0.5: the own node's bulk routes (POST /addresses/used|balance|unspent) are not a broadcast. This mock plays
+    // "own node unavailable" (404) so the wallet takes its normal fallback; only a real broadcast URL counts.
+    if (url.includes('/addresses/')) return new Response('not found', { status: 404 });
     if (url.endsWith('/tx/raw') || url.includes('broadcast') || init?.method === 'POST') {
       calls.broadcast++;
       const hex = JSON.parse(init.body).txhex;

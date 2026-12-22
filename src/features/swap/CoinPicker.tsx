@@ -11,12 +11,13 @@ import { Btn, Tap } from '@/components/ui';
 import { sw } from '@/i18n/swap';
 import type { SwapCoin } from '@/services/swapCoins';
 import { coinMatches } from '@/services/swap';
+import { lx } from '@/i18n/lang';
 export { coinMatches };
 
 const GROUPS: SwapCoin['group'][] = ['top', 'stable', 'more'];
 
 export function CoinPicker({ coins, value, onChange, lang, testID = 'swap-coin' }: {
-  coins: SwapCoin[]; value: string; onChange: (id: string) => void; lang: 'DE' | 'EN'; testID?: string;
+  coins: SwapCoin[]; value: string; onChange: (id: string) => void; lang: string; testID?: string;
 }) {
   const [open, setOpen] = useState(false);
   const [q, setQ] = useState('');
@@ -75,7 +76,7 @@ export function CoinPicker({ coins, value, onChange, lang, testID = 'swap-coin' 
                 </Tap>
               )}
             />
-            <Btn kind="ghost" title={lang === 'DE' ? 'Schließen' : 'Close'} onPress={close} testID={testID + '-close'} />
+            <Btn kind="ghost" title={lx(lang, "inline.coinpicker.01", ('Schließen'), ('Close'))} onPress={close} testID={testID + '-close'} />
           </View>
         </View>
       </Modal>

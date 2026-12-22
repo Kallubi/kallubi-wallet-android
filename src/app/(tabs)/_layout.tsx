@@ -13,6 +13,8 @@ import { walletNet } from '@/services/storage';
 import { UpdateBanner } from '@/features/update/UpdateUI';
 import { Tap } from '@/components/Tap';
 import { LiabilityFoot } from '@/components/LiabilityFoot';
+import { lx, isExtraLang } from '@/i18n/lang';
+import { xl } from '@/locales/langs';
 
 /**
  * r4-UX: Navigation in 3 Ebenen, jede Seite hat genau EINEN Zugang.
@@ -87,7 +89,7 @@ export default function TabsLayout() {
         {onTabRoot ? (
           <Logo variant="mark" height={34} testID="hdr-logo" />
         ) : (
-          <Tap testID="hdr-back" onPress={back} style={styles.backBtn} accessibilityRole="button" accessibilityLabel={de ? 'Zurück' : 'Back'}>
+          <Tap testID="hdr-back" onPress={back} style={styles.backBtn} accessibilityRole="button" accessibilityLabel={lx(lang, "inline.layout.01", ('Zurück'), ('Back'))}>
             <Ionicons name="chevron-back" size={22} color={colors.goldText} />
           </Tap>
         )}
@@ -95,9 +97,9 @@ export default function TabsLayout() {
           <Text style={styles.logoText} numberOfLines={1}>{session.wallet.name}</Text>
           <Text testID="net-badge" style={[styles.net, walletNet(session.wallet) === 'test' && styles.netTest]}>{walletNet(session.wallet) === 'test' ? '● TESTNET' : '● MAINNET'}</Text>
         </View>
-        <Tap testID="lock-btn" onPress={() => { Keyboard.dismiss(); logout(); router.replace('/'); }} style={styles.lockBtn} accessibilityRole="button" accessibilityLabel={de ? 'Sperren & abmelden' : 'Lock & log out'}>
+        <Tap testID="lock-btn" onPress={() => { Keyboard.dismiss(); logout(); router.replace('/'); }} style={styles.lockBtn} accessibilityRole="button" accessibilityLabel={lx(lang, "inline.layout.02", ('Sperren & abmelden'), ('Lock & log out'))}>
           <Ionicons name="lock-closed-outline" size={18} color={colors.goldText} />
-          <Text maxFontSizeMultiplier={1.2} style={styles.lockText}>{de ? 'Sperren' : 'Lock'}</Text>
+          <Text maxFontSizeMultiplier={1.2} style={styles.lockText}>{lx(lang, "inline.layout.03", ('Sperren'), ('Lock'))}</Text>
         </Tap>
       </View>
 
@@ -111,7 +113,7 @@ export default function TabsLayout() {
           {showOffline ? (
             <Tap testID="net-offline" onPress={() => { refreshAll().catch(() => {}); }} accessibilityRole="button" style={[styles.offline, { marginLeft: 12 + insets.left, marginRight: 12 + insets.right }]}>
               <Ionicons name="cloud-offline-outline" size={18} color={colors.danger} />
-              <Text style={styles.offlineText}>{de ? 'Keine Verbindung zum Datendienst. Saldo und Verlauf können veraltet sein, Senden geht erst wieder mit Verbindung. Tippen = erneut versuchen.' : 'No connection to the data service. Balance and history may be outdated; sending works again once connected. Tap to retry.'}</Text>
+              <Text style={styles.offlineText}>{lx(lang, "inline.layout.04", ('Keine Verbindung zum Datendienst. Saldo und Verlauf können veraltet sein, Senden geht erst wieder mit Verbindung. Tippen = erneut versuchen.'), ('No connection to the data service. Balance and history may be outdated; sending works again once connected. Tap to retry.'))}</Text>
             </Tap>
           ) : null}
           <View style={styles.opaque}><UpdateBanner lang={lang} /></View>
@@ -127,12 +129,12 @@ export default function TabsLayout() {
         {TABS.map((it) => {
           const on = activeTab === it.id;
           return (
-            <Tap key={it.id} testID={'tab-' + it.id} style={styles.tab} onPress={() => router.replace(it.href as any)} accessibilityRole="tab" accessibilityLabel={(de ? it.de : it.en) + (it.id === 'more' && backupOpen ? (de ? ' – Sicherung offen' : ' – backup to do') : '')} accessibilityState={{ selected: on }}>
+            <Tap key={it.id} testID={'tab-' + it.id} style={styles.tab} onPress={() => router.replace(it.href as any)} accessibilityRole="tab" accessibilityLabel={(tabLabel(lang, it)) + (it.id === 'more' && backupOpen ? (lx(lang, "inline.layout.05", (' – Sicherung offen'), (' – backup to do'))) : '')} accessibilityState={{ selected: on }}>
               <View>
                 <Ionicons name={it.icon as any} size={24} color={on ? colors.gold : colors.dim} />
                 {it.id === 'more' && backupOpen ? <View testID="more-dot" style={styles.dot} /> : null}
               </View>
-              <Text maxFontSizeMultiplier={1.2} style={[styles.tabText, on && styles.tabTextOn]} numberOfLines={1}>{de ? it.de : it.en}</Text>
+              <Text maxFontSizeMultiplier={1.2} style={[styles.tabText, on && styles.tabTextOn]} numberOfLines={2}>{tabLabel(lang, it)}</Text>
             </Tap>
           );
         })}
@@ -158,7 +160,13 @@ const styles = themed(() => StyleSheet.create({
   tabbar: { flexDirection: 'row', backgroundColor: colors.bgElevated, borderTopWidth: 1, borderTopColor: colors.cardBorder, paddingBottom: 14, paddingTop: 8 },
   liabFoot: { backgroundColor: colors.bg, paddingTop: 2 },
   tab: { flex: 1, alignItems: 'center', gap: 3, minHeight: 48, justifyContent: 'center' },
-  tabText: { color: colors.dim, fontSize: 11, fontWeight: '700' },
+  tabText: { color: colors.dim, fontSize: 11, fontWeight: '700', textAlign: 'center' },
   tabTextOn: { color: colors.gold },
   dot: { position: 'absolute', top: -1, right: -4, width: 9, height: 9, borderRadius: 5, backgroundColor: colors.danger },
 }));
+
+// i18n-105
+function tabLabel(lang: string, it: { id: string; de: string; en: string }): string {
+  if (isExtraLang(lang)) return xl(lang, 'tab.' + it.id, it.en);
+  return lang === 'DE' ? it.de : it.en;
+}

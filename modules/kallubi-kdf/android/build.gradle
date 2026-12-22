@@ -15,7 +15,7 @@ android {
 }
 
 dependencies {
-  // Bouncy Castle (MIT-Lizenz, bouncycastle.org), feste Version 1.84 (Owner-OK 3.12.: CVE-2025-14813 betrifft 1.79; Kallubi nutzt nur SCrypt/PBKDF2). Prüfsumme wird beim Bau in
+  // Bouncy Castle (MIT-Lizenz, bouncycastle.org), feste Version 1.84 (Karl-OK 3.12.: CVE-2025-14813 betrifft 1.79; Kallubi nutzt nur SCrypt/PBKDF2). Prüfsumme wird beim Bau in
   // scripts/check-bc-jar.sh gegen den festen SHA-256 geprüft (siehe security/BC-JAR.sha256).
   implementation 'org.bouncycastle:bcprov-jdk18on:1.84'
 }

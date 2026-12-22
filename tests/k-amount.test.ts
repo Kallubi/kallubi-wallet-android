@@ -39,7 +39,7 @@ test('K-9: jeder Betrag ab 55 sats geht (sats und BSV), darunter klarer Hinweis'
 test('K-12: USD und EUR – ganze sats, Kurs der gewählten Währung, höchstens 2 Nachkommastellen', () => {
   assert.deepEqual(parseSendAmount('25', 'eur', 40, NOW, NOW), { ok: true, sats: 62_500_000 });
   assert.deepEqual(parseSendAmount('0,01', 'usd', 41.37, NOW, NOW), { ok: true, sats: 24_172 });
-  assert.equal((parseSendAmount('1,234', 'eur', 40, NOW, NOW) as { err: string }).err, 'decimals');
+  assert.equal((parseSendAmount('1,234', 'eur', 40, NOW, NOW) as { err: string }).err, 'ambiguous');
   assert.equal((parseSendAmount('0,01', 'usd', 1e6, NOW, NOW) as { err: string }).err, 'dust');
   for (const p of [null, undefined, 0, -1, NaN, Infinity, 2e7]) assert.equal((parseSendAmount('5', 'eur', p as number, NOW, NOW) as { err: string }).err, 'price', String(p));
   assert.equal((parseSendAmount('5', 'usd', 40, NOW - MAX_FIAT_RATE_AGE_MS - 1, NOW) as { err: string }).err, 'priceOld');

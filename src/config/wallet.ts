@@ -80,12 +80,12 @@ export const EXPLORER_TX_URL = 'https://kallubi-bsv-explorer.de/?tx=';
 
 /**
  * Datenquelle für Saldo/UTXO/Verlauf (ein Schalter, wie Desktop DATA_SOURCE).
- * 'woc'     = öffentlicher Datendienst (jetzt, Standard)
- * 'kallubi' = eigene Explorer-API ({KALLUBI_API_BASE}/v1/bsv/main/...). Fällt bei Fehlern auf DATA_FALLBACK zurück.
- * Bleibt 'woc', bis der Indexer steht und die Umschaltung freigegeben wird.
+ * 'kallubi' = eigene Explorer-API ({KALLUBI_API_BASE}/v1/bsv/main/...), ab 1.0.5 Standard, nur Mainnet.
+ *             Fällt bei Fehler, Zeitüberschreitung oder unvollständiger Antwort automatisch auf DATA_FALLBACK zurück.
+ * 'woc'     = öffentlicher Datendienst (Testnet immer; Mainnet nur noch als Rückfall)
  */
 export type DataSource = 'woc' | 'kallubi';
-export const DATA_SOURCE: DataSource = 'woc';
+export const DATA_SOURCE: DataSource = 'kallubi';
 export const DATA_FALLBACK: DataSource = 'woc';
 /** Öffentliche Explorer-API (nicht der loopback-Indexer :8791). Nur https://*.kallubi-bsv-explorer.de. */
 export const KALLUBI_API_BASE = 'https://node.kallubi-bsv-explorer.de';
@@ -95,3 +95,6 @@ export const NODE_STATUS_URL = 'https://status.kallubi-bsv-explorer.de/status';
 export const NODE_BROADCAST_URL = 'https://status.kallubi-bsv-explorer.de/broadcast';
 /** Node-Status so lange zwischenspeichern (ms). */
 export const NODE_STATUS_CACHE_MS = 60 * 1000;
+
+/** 1.0.5: light check of the shown receive address while the receive screen is open (Desktop: same 10 s) */
+export const RECEIVE_CHECK_MS = 10_000;

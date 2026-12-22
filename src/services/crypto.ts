@@ -41,16 +41,16 @@ function scryptKey(password: string, salt: Uint8Array, log2n: number, r: number,
 export const KDF_ASYNC_TICK_MS = 40;
 
 /**
- * R3 (Owner-OK 3.12.): nativer Weg (Android: Modul „KallubiKdf“, Bouncy Castle, Hintergrund-Faden). Gleiche Parameter,
+ * R3 (Karl-OK 3.12.): nativer Weg (Android: Modul „KallubiKdf“, Bouncy Castle, Hintergrund-Faden). Gleiche Parameter,
  * bit-gleiches Ergebnis (Differenztest). Vor der ersten Nutzung Selbsttest mit festen Prüfwerten. Fehlt das Modul,
  * schlägt der Selbsttest fehl oder wirft der native Aufruf, rechnet die App wie bisher mit noble (async).
  */
 export type NativeKdf = {
-  // Owner-OK B5: Bytes statt Hex-Text über die Brücke (kein unveränderlicher String mit Passwort/Schlüssel)
+  // Karl-OK B5: Bytes statt Hex-Text über die Brücke (kein unveränderlicher String mit Passwort/Schlüssel)
   scrypt(pw: Uint8Array, salt: Uint8Array, log2n: number, r: number, p: number, dkLen: number): Promise<Uint8Array>;
   pbkdf2Sha256(pw: Uint8Array, salt: Uint8Array, iterations: number, dkLen: number): Promise<Uint8Array>;
 };
-/** Owner-OK B7: Zeitlimit für einen nativen Aufruf; danach rechnet noble (gleiches Ergebnis) und der native Weg bleibt für diese Sitzung aus. */
+/** Karl-OK B7: Zeitlimit für einen nativen Aufruf; danach rechnet noble (gleiches Ergebnis) und der native Weg bleibt für diese Sitzung aus. */
 export const NATIVE_KDF_TIMEOUT_MS = 60_000;
 export const NATIVE_SELFTEST_TIMEOUT_MS = 15_000;
 const kdfTimeouts = { call: NATIVE_KDF_TIMEOUT_MS, selftest: NATIVE_SELFTEST_TIMEOUT_MS };
@@ -58,7 +58,7 @@ const kdfTimeouts = { call: NATIVE_KDF_TIMEOUT_MS, selftest: NATIVE_SELFTEST_TIM
 export function setKdfTimeoutsForTest(o: { call?: number; selftest?: number } | null): void {
   kdfTimeouts.call = o?.call ?? NATIVE_KDF_TIMEOUT_MS; kdfTimeouts.selftest = o?.selftest ?? NATIVE_SELFTEST_TIMEOUT_MS;
 }
-/** Owner-OK B7: die Auto-Sperre pausiert je Ableitung höchstens so lange. */
+/** Karl-OK B7: die Auto-Sperre pausiert je Ableitung höchstens so lange. */
 export const KDF_PAUSE_MAX_MS = 3 * 60_000;
 function withTimeout<T>(p: Promise<T>, ms: number): Promise<T> {
   return new Promise<T>((res, rej) => {
@@ -78,7 +78,7 @@ export function setNativeKdf(impl: NativeKdf | null): void {
   nativeKdf = impl; nativeState = impl ? 'untested' : 'none'; selfTest = null;
 }
 export function nativeKdfState(): 'none' | 'untested' | 'ok' | 'off' { return nativeState; }
-/** Owner-OK B7: nach einem Zeitlimit bleibt der native Weg aus (noble rechnet, gleiches Ergebnis). */
+/** Karl-OK B7: nach einem Zeitlimit bleibt der native Weg aus (noble rechnet, gleiches Ergebnis). */
 function nativeOff(): void { if (nativeKdf) nativeState = 'off'; }
 
 const KAT_PW = utf8ToBytes('kallubi-selftest-ä€');
@@ -108,7 +108,7 @@ async function nativeReady(): Promise<NativeKdf | null> {
  * R3 (Punkt 3): Auto-Sperre pausiert, solange eine Ableitung läuft (auf langsamen Geräten sperrte sie sonst mitten in
  * „Jetzt sichern“). Nur der Untätigkeits-Zähler pausiert; Sperre beim Wechsel in den Hintergrund bleibt unverändert.
  */
-// Owner-OK B7: je Ableitung höchstens KDF_PAUSE_MAX_MS Pause – hängt ein Aufruf, läuft die Auto-Sperre danach wieder normal
+// Karl-OK B7: je Ableitung höchstens KDF_PAUSE_MAX_MS Pause – hängt ein Aufruf, läuft die Auto-Sperre danach wieder normal
 const kdfStarts = new Map<number, number>();
 let kdfSeq = 0;
 export function kdfRunning(now = Date.now()): boolean {
@@ -154,7 +154,7 @@ async function pbkdf2Inner(pw: Uint8Array, salt: Uint8Array, c: number): Promise
   kdfStats.noble++;
   return pbkdf2Async(sha256, pw, salt, { c, dkLen: KEY_LEN, asyncTick: KDF_ASYNC_TICK_MS });
 }
-// Owner-OK B5: Passwort-Bytes nach der Ableitung nullen (JS-Seite; die native Kopie nullt KallubiKdfModule)
+// Karl-OK B5: Passwort-Bytes nach der Ableitung nullen (JS-Seite; die native Kopie nullt KallubiKdfModule)
 async function scryptKeyAsync(password: string, salt: Uint8Array, log2n: number, r: number, p: number): Promise<Uint8Array> {
   const pw = utf8ToBytes(password);
   try { return await scryptBytesAsync(pw, salt, log2n, r, p); } finally { pw.fill(0); }

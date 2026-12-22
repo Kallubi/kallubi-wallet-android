@@ -1,5 +1,5 @@
 /**
- * 1.0.4 (Owner 11.12.2026): App-Wechsel-Sperre (wie HandCash) + aufgeräumte Seite „Sicherung“ (DE/EN).
+ * 1.0.4 (Karl 11.12.2026): App-Wechsel-Sperre (wie HandCash) + aufgeräumte Seite „Sicherung“ (DE/EN).
  * Reine Logik (services/appLock.ts) mit eigener Uhr + Quelltext-Prüfungen der Verdrahtung.
  */
 import { test } from 'node:test';
@@ -237,7 +237,7 @@ test('Sicherung (Quelltext): Reihenfolge Empfohlen (Seed) → Zusätzlich (Datei
   assert.match(m, /const body = backupBody\(list, session\.wallet\.id\);/);
   assert.match(m, /withSystemDialog\('share', \(\) => Sharing\.shareAsync\(path, \{ mimeType: 'application\/json'/);
   assert.match(m, /await FileSystem\.deleteAsync\(path, \{ idempotent: true \}\)/, 'Cache-Kopie wird weiter gelöscht');
-  assert.match(m, /const picked = await pickImportFile\(de\);/);
+  assert.match(m, /const picked = await pickImportFile\((?:de|lang)\);/);
   assert.match(m, /parseImportFileAsync\(text, passwordGuess \|\| pw, existing\)/, 'Import-Prüfung unverändert');
   assert.match(m, /router\.push\('\/backup'\)/, '„Jetzt sichern“ führt weiter zur Sicherung mit Kontrolle');
   assert.match(m, /SEED_AUTO_HIDE_MS/, 'Wörter verbergen sich weiter nach 60 s');

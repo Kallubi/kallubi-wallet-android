@@ -1,4 +1,4 @@
-/** Kallubi-Datenanbieter (inaktiv, solange DATA_SOURCE === 'woc') und Parser der Explorer-API. */
+/** Kallubi-Datenanbieter (ab 1.0.5 erste Quelle für Mainnet, WhatsOnChain als Rückfall) und Parser der Explorer-API. */
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { DATA_FALLBACK, DATA_SOURCE, KALLUBI_API_BASE } from '../src/config/wallet';
@@ -10,11 +10,11 @@ import {
 
 const TX = 'aa'.repeat(32);
 
-test('Datenquelle: Standard bleibt woc, Basis-URL ist gesetzt und erlaubt, ein Schalter reicht', () => {
-  assert.equal(DATA_SOURCE, 'woc');
+test('Datenquelle: eigene Kallubi-API zuerst (Mainnet), WhatsOnChain als Rückfall, Basis-URL erlaubt', () => {
+  assert.equal(DATA_SOURCE, 'kallubi');
   assert.equal(DATA_FALLBACK, 'woc');
   assert.equal(KALLUBI_API_BASE, 'https://node.kallubi-bsv-explorer.de');
-  assert.equal(chainConfig.provider, 'whatsonchain');
+  assert.equal(chainConfig.provider, 'kallubi');
   assert.equal(chainConfig.kallubiBaseUrl, KALLUBI_API_BASE);
   assert.equal(isAllowedKallubiUrl(KALLUBI_API_BASE), true);
   assert.equal(isAllowedKallubiUrl('http://127.0.0.1:8791'), false);

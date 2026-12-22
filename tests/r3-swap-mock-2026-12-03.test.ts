@@ -1,4 +1,4 @@
-/** R3 Ersatz-Test (Owner 3.12.): Tausch-Ablauf gegen einen LOKALEN Mock des Swap-Proxys (ChangeNOW-Antworten), echtes HTTP auf 127.0.0.1.
+/** R3 Ersatz-Test (Karl 3.12.): Tausch-Ablauf gegen einen LOKALEN Mock des Swap-Proxys (ChangeNOW-Antworten), echtes HTTP auf 127.0.0.1.
  *  Kein echter Tausch, kein Geld. Fälle: Fähigkeiten/Coins, Angebot, Mindestbetrag, Anlegen ok, manipulierte Antwort, Status, Fehler. */
 import { test } from 'node:test';
 import assert from 'node:assert/strict';

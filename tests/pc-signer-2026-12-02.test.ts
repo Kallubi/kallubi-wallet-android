@@ -26,7 +26,7 @@ test('PC-Signer: Anfrage-Datei – Name, Inhalt, nur Protokoll-Teile; gleiches F
   assert.throws(() => requestFileBody([], RID));
   assert.throws(() => requestFileBase('../x'));
   // Desktop schreibt dieselbe Kopfzeile (Parität)
-  const desk = [process.env.KALLUBI_DESKTOP, path.join(root, '..', 'kallubi-wallet-desktop')].filter(Boolean).map((d) => path.join(d as string, 'main.js')).find((f) => fs.existsSync(f));
+  const desk = [process.env.KALLUBI_DESKTOP, path.join(root, '..', 'desktop')].filter(Boolean).map((d) => path.join(d as string, 'main.js')).find((f) => fs.existsSync(f));
   if (desk) assert.ok(fs.readFileSync(desk, 'utf8').includes("'# Kallubi Wallet – Anfrage für den PC-Signer (nur öffentliche Daten). Öffnen mit: kallubi-sign offline sign ' + base + '.txt\\n' + r.frames.join('\\n') + '\\n'"));
 });
 

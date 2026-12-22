@@ -26,7 +26,7 @@
 - Data is encrypted in transit: **Yes**
 - You can request data deletion: see above (**No** – nothing stored by developer)
 - Committed to Play Families Policy: **No** (not for children)
-- Independent security review (MASA): **No** – do not tick; no external audit is planned.
+- Security review badge (MASA): **No** – do not tick; no external review is planned.
 
 ## Ads
 Contains ads: **No**. Advertising ID permission: none.

@@ -12,6 +12,7 @@ import { SWAP_BASE } from './swapUrl';
 import { readTextCapped } from './httpSafe';
 import { SWAP_COIN_DATA, type SwapCoin } from './swapCoins';
 import { isP2pkhFor } from './addressKind';
+import { amountMachine } from './amountInput';
 export { normalizeProxyUrl, SWAP_BASE, resolveSwapBase } from './swapUrl';
 
 export type ProviderId = 'changenow' | 'exolix';
@@ -41,7 +42,7 @@ export const needsMemo = (coin: string): boolean => !!(Object.prototype.hasOwnPr
 export const COIN_IDS = Object.keys(COINS);
 
 /**
- * R3 (Punkt 11, Owner-Screenshot: BSV-Adresse im USDT-ERC20-Rückerstattungsfeld): Netz und typischer Anfang der Adresse je Coin,
+ * R3 (Punkt 11, Karl-Screenshot: BSV-Adresse im USDT-ERC20-Rückerstattungsfeld): Netz und typischer Anfang der Adresse je Coin,
  * für den Hinweis unter dem Feld. Gleiche Tabelle wie Desktop swap-coins.js REFUND_PREFIX. Ohne festen Anfang (z. B. Solana): leer.
  */
 const PREFIX: Record<string, string[]> = {
@@ -63,7 +64,7 @@ export function swapAmountDecimals(dir: 'in' | 'out', coin: string): number {
   return dir === 'out' ? 8 : Math.min(8, COINS[coin]?.dec || 8);
 }
 /**
- * Owner-OK B2 (3.12.): Problem im Rückerstattungsfeld (Kaufen). 'own' = eine Adresse DIESER Wallet (Empfang, Wechselgeld, gemerkte Pfade) –
+ * Karl-OK B2 (3.12.): Problem im Rückerstattungsfeld (Kaufen). 'own' = eine Adresse DIESER Wallet (Empfang, Wechselgeld, gemerkte Pfade) –
  * wird immer abgelehnt, auch wenn sie formal als BTC/BCH-Altadresse gilt (BSV-Mainnet „1…“ sieht gleich aus, eine Rückerstattung wäre verloren).
  * 'bsv' = andere BSV-Adresse, die für die Coin ungültig ist. null = kein Problem dieser Art (die Format-Prüfung bleibt checkAddress).
  */
@@ -109,7 +110,8 @@ export { bsvToSats, satsToBsvStr } from './bsvAmount';
 
 export function checkAmount(amount: unknown, coin: string): string {
   const c = COINS[coin];
-  const s = String(amount == null ? '' : amount).trim().replace(',', '.');
+  // i18n-105: Eingabe in allen Sprachen lesen; Ergebnis maschinenlesbar (Punkt, ohne Tausendertrenner) für den Anbieter
+  const s = amountMachine(amount) ?? '';
   if (!c || !/^\d{1,9}(\.\d{1,18})?$/.test(s)) throw new Error('Ungültiger Betrag');
   if ((s.split('.')[1] || '').length > c.dec) throw new Error('Zu viele Nachkommastellen (max. ' + c.dec + ')');
   if (!(Number(s) > 0)) throw new Error('Ungültiger Betrag');
@@ -130,7 +132,8 @@ export function checkAddress(addr: unknown, coin: string): boolean {
 export function buildCreate(
   p: { from?: string; to?: string; amount?: string; address?: string; refundAddress?: string },
   ownAddress: string,
-  network: string
+  network: string,
+  ownSet?: Iterable<string>
 ): CreateRequest {
   if (network !== 'main') throw new Error('Swap nur im Mainnet');
   if (!ownAddress || !COINS.bsv.re.test(ownAddress)) throw new Error('Eigene BSV-Adresse fehlt');
@@ -141,7 +144,7 @@ export function buildCreate(
   if (from === 'bsv') {
     const addr = String(p.address || '').trim();
     if (!checkAddress(addr, to)) throw new Error('Zieladresse passt nicht zur gewählten Coin');
-    if (addr === ownAddress) throw new Error('Das ist deine eigene BSV-Adresse – bitte die Adresse der anderen Coin eintragen');
+    if (addr === ownAddress || isOwnPayout(addr, ownSet)) throw new Error('Das ist deine eigene BSV-Adresse – bitte die Adresse der anderen Coin eintragen');
     return { from, to, amount, address: addr, refundAddress: ownAddress };
   }
   const refund = String(p?.refundAddress || '').trim();
@@ -199,9 +202,17 @@ export function depositFromStatus(
 }
 
 /** r5: Status-Antwort muss zu genau diesem Tausch und (beim Kauf) zu dieser Wallet gehören – sonst nicht anzeigen/speichern. */
-export function checkStatusFor(st: SwapStatus | null | undefined, id: string, ownAddress: string): SwapStatus {
+/** 1.0.5: buy payout belongs to this wallet = any own address (main, rotated receive addresses, change, known paths). */
+export function isOwnPayout(addr: unknown, own: string | Iterable<string> | null | undefined): boolean {
+  const a = String(addr ?? '').trim();
+  if (!a || own == null) return false;
+  if (typeof own === 'string') return own === a;
+  for (const o of own) if (o === a) return true;
+  return false;
+}
+export function checkStatusFor(st: SwapStatus | null | undefined, id: string, own: string | Iterable<string>): SwapStatus {
   if (!st || typeof st.id !== 'string' || st.id !== id) throw new Error('Swap: ungültige Antwort');
-  if (st.payoutAddress && st.toCurrency === 'bsv' && st.payoutAddress !== ownAddress) throw new Error('Swap gehört nicht zu dieser Wallet');
+  if (st.payoutAddress && st.toCurrency === 'bsv' && !isOwnPayout(st.payoutAddress, own)) throw new Error('Swap gehört nicht zu dieser Wallet');
   return st;
 }
 /** r5: Schätzung darf beim Anlegen höchstens so alt sein (wie Desktop). */

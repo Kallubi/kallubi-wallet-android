@@ -1,3 +1,4 @@
+import { x } from '@/i18n/lang';
 /** r4 – Texte der neuen Funktionen (EN + DE). Aufruf: r4(lang, 'key', {var}). */
 const DE = {
   // Allgemein
@@ -71,7 +72,7 @@ const DE = {
   lkSendT: 'Senden bestätigen', lkSendSub: 'Bestätige, dass du es bist, bevor die Zahlung rausgeht.', lkSendPw: 'Wallet-Passwort', lkSendBioPrompt: 'Zahlung freigeben', lkSendFail: 'Bestätigung fehlgeschlagen.', lkSendCancelled: 'Senden abgebrochen – es wurde nichts gesendet.',
   lkSetupPw: 'Dein Wallet-Passwort (zur Einrichtung)', lkSendEvery: 'Vor jedem Senden wird erneut bestätigt (Biometrie, PIN oder Passwort).',
   // Support
-  spTitle: 'Hilfe & Support', spSub: 'Kallubi ist ein Ein-Personen-Projekt. Ich antworte in der Regel innerhalb von 24 Stunden.', spX: 'Auf X schreiben: @KallubiBSV', spNote: 'Poste NIE deine Seed-Wörter, Schlüssel oder dein Passwort – auch nicht, wenn jemand im Namen von Kallubi danach fragt. Kallubi fragt nie danach.', spFaq1T: 'Ich habe meine Seed-Wörter verloren', spFaq1: 'Ohne Seed-Wörter und ohne Handy gibt es keine Wiederherstellung. Niemand kann helfen, auch Kallubi nicht.', spFaq2T: 'Zahlung scheint nicht anzukommen', spFaq2: 'Gesendete Zahlungen erscheinen meist in Sekunden im Verlauf. Prüfe die Transaktion im Verlauf über „Im Explorer öffnen“.', spFaq3T: 'Das Guthaben stimmt nicht', spFaq3: 'In der Übersicht nach unten ziehen zum Aktualisieren. Wiederhergestellte Wallets zeigen jede Adresse einzeln.',
+  spTitle: 'Hilfe & Support', spSub: 'Kallubi ist ein Ein-Personen-Projekt. Ich antworte in der Regel innerhalb von 24 Stunden.', spX: 'Auf X schreiben: @KallubiBSV', spNote: 'Poste NIE deine Seed-Wörter, Schlüssel oder dein Passwort – auch nicht, wenn jemand im Namen von Kallubi danach fragt. Kallubi fragt nie danach.', spFaq1T: 'Ich habe meine Seed-Wörter verloren', spFaq1: 'Ohne Seed-Wörter und ohne Handy gibt es keine Wiederherstellung. Niemand kann helfen, auch Kallubi nicht.', spFaq2T: 'Zahlung scheint nicht anzukommen', spFaq2: 'Gesendete Zahlungen erscheinen meist in Sekunden im Verlauf. Prüfe die Transaktion im Verlauf über „Im Kallubi Explorer ansehen“.', spFaq3T: 'Das Guthaben stimmt nicht', spFaq3: 'In der Übersicht nach unten ziehen zum Aktualisieren. Wiederhergestellte Wallets zeigen jede Adresse einzeln.',
   spVersion: 'Version', spOpenX: 'X öffnen',
   // About / Einstellungen
   stGeneral: 'Allgemein', stSecurity: 'Sicherheit', stDisplay: 'Anzeige', stAbout: 'Über Kallubi', stSupport: 'Hilfe & Support', stLegal: 'Rechtliches',
@@ -161,7 +162,7 @@ const EN: D = {
   lkBio: 'Fingerprint / face', lkBioHint: 'Unlocks with biometrics. Stored in the Android Keystore.', lkBioNone: 'No biometrics set up on this device.',
   lkSendT: 'Confirm sending', lkSendSub: 'Confirm it is you before the payment goes out.', lkSendPw: 'Wallet password', lkSendBioPrompt: 'Authorise payment', lkSendFail: 'Confirmation failed.', lkSendCancelled: 'Send cancelled – nothing was sent.',
   lkSetupPw: 'Your wallet password (for setup)', lkSendEvery: 'Before every send you confirm again (biometrics, PIN or password).',
-  spTitle: 'Help & support', spSub: 'Kallubi is a one-person project. I usually answer within 24 hours.', spX: 'Write on X: @KallubiBSV', spNote: 'NEVER post your seed words, keys or password – not even if someone claiming to be Kallubi asks. Kallubi never asks.', spFaq1T: 'I lost my seed words', spFaq1: 'Without the seed words and without the phone there is no recovery. Nobody can help, not even Kallubi.', spFaq2T: 'A payment does not seem to arrive', spFaq2: 'Sent payments usually show up in History within seconds. Check the transaction in History via “Open in explorer”.', spFaq3T: 'The balance looks wrong', spFaq3: 'Pull down on the overview to refresh. Restored wallets show each address separately.',
+  spTitle: 'Help & support', spSub: 'Kallubi is a one-person project. I usually answer within 24 hours.', spX: 'Write on X: @KallubiBSV', spNote: 'NEVER post your seed words, keys or password – not even if someone claiming to be Kallubi asks. Kallubi never asks.', spFaq1T: 'I lost my seed words', spFaq1: 'Without the seed words and without the phone there is no recovery. Nobody can help, not even Kallubi.', spFaq2T: 'A payment does not seem to arrive', spFaq2: 'Sent payments usually show up in History within seconds. Check the transaction in History via “View in Kallubi Explorer”.', spFaq3T: 'The balance looks wrong', spFaq3: 'Pull down on the overview to refresh. Restored wallets show each address separately.',
   spVersion: 'Version', spOpenX: 'Open X',
   stGeneral: 'General', stSecurity: 'Security', stDisplay: 'Display', stAbout: 'About Kallubi', stSupport: 'Help & support', stLegal: 'Legal',
   swBuyOnly: 'Buy BSV · via ChangeNOW (third party)', swSellVia: 'Selling via Exolix (third party)', swThird: 'Third party: {p}', swThirdNote: 'The swap is carried out by {p}, not by Kallubi. Their terms, limits and checks (KYC/AML) apply. The service may hold a transaction.',
@@ -185,8 +186,8 @@ const EN: D = {
   erNetwork: 'No connection to the network. Please check your internet and try again.',
 };
 export type R4Key = keyof D;
-export function r4(lang: 'DE' | 'EN', k: R4Key, v?: Record<string, string | number>): string {
-  let s: string = (lang === 'DE' ? DE : EN)[k] ?? EN[k];
+export function r4(lang: string, k: R4Key, v?: Record<string, string | number>): string {
+  let s: string = x(lang, k, EN[k]) ?? (lang === 'DE' ? DE : EN)[k] ?? EN[k];
   if (v) for (const x of Object.keys(v)) s = s.split('{' + x + '}').join(String(v[x]));
   return s;
 }

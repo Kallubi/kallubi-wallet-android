@@ -10,12 +10,12 @@ const read = (f: string) => fs.readFileSync(path.join(root, f), 'utf8');
 // sonst prüfen die Tests die Quelle, aus der es erzeugt wird (app.json, plugins/).
 const hasNative = fs.existsSync(path.join(root, 'android/app/build.gradle'));
 
-test('R5b: versionCode = 10511 (11.12. Tastatur schliesst nach Handlungen; davor 10510 App-Wechsel-Sperre + Sicherung, Version bleibt 1.0.4) (app.json + Gradle + verify-release)', () => {
+test('R5b: versionCode = 10523 (1.0.5: Wallet-Wechsel zeigt nie Daten der vorigen Wallet, Konto-Suche nur mit Verlauf; davor 10520 Test-Build: Offline-Signer ausgeblendet; davor 10519 Empfangszähler nur mit Bestätigung, keine 1-sat-Münzen offline; davor 10516 wechselnde Empfangsadressen auch für Offline-Signer und Kaufen; davor 10514 auch für Kallubi-Wallets, davor 10513 wechselnde Empfangsadressen, davor 10512 Offline-Mainnet an, 10511 Tastatur schliesst nach Handlungen) (app.json + Gradle + verify-release)', () => {
   const app = JSON.parse(read('app.json'));
-  assert.equal(app.expo.android.versionCode, 10511);
-  assert.equal(app.expo.version, '1.0.4');
-  if (hasNative) assert.match(read('android/app/build.gradle'), /versionCode 10511/);
-  assert.match(read('scripts/verify-release.py'), /versionCode 10511, versionName 1\.0\.4/);
+  assert.equal(app.expo.android.versionCode, 10523);
+  assert.equal(app.expo.version, '1.0.5');
+  if (hasNative) assert.match(read('android/app/build.gradle'), /versionCode 10523/);
+  assert.match(read('scripts/verify-release.py'), /versionCode 10523, versionName 1\.0\.5/);
 });
 
 test('R5b: Feld für eigenen Swap-Server ist entfernt; Tausch nutzt nur SWAP_BASE', () => {

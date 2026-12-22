@@ -128,10 +128,11 @@ test('r23 Electrum: Suche → EINE ElectrumSV-Wallet (m/0/i + m/1/i), Saldo = al
   assert.equal(rb.seedType, 'bip39');
   assert.equal(rb.hits.length, 0);
   // Saldo + Alles senden mit dem gespeicherten Geheimnis (nichts wird gesendet)
-  const orig = { u: (chain as any).fetchAddressUtxos, ur: (chain as any).fetchAddressUtxosRaw, bb: (chain as any).fetchBalancesBulk, au: (chain as any).fetchAddressesUsed, bulk: (chain as any).fetchRawTxHexBulk, bc: (chain as any).broadcastTx };
+  const orig = { u: (chain as any).fetchAddressUtxos, ur: (chain as any).fetchAddressUtxosRaw, urb: (chain as any).fetchAddressUtxosRawBulk, bb: (chain as any).fetchBalancesBulk, au: (chain as any).fetchAddressesUsed, bulk: (chain as any).fetchRawTxHexBulk, bc: (chain as any).broadcastTx };
   try {
     (chain as any).fetchAddressUtxos = async (x: string) => (fc.UTXO.get(x) ?? []).map((u) => ({ ...u }));
     (chain as any).fetchAddressUtxosRaw = async (x: string) => (fc.UTXO.get(x) ?? []).map((u) => ({ ...u }));
+    (chain as any).fetchAddressUtxosRawBulk = async (xs: string[]) => new Map(xs.map((x) => [x, (fc.UTXO.get(x) ?? []).map((u) => ({ ...u }))]));
     (chain as any).fetchBalancesBulk = async (xs: string[]) => new Map(xs.map((x) => [x, fc.FUND.get(x) ?? 0]));
     (chain as any).fetchAddressesUsed = async (xs: string[]) => new Map(xs.map((x) => [x, fc.FUND.has(x) ? 1 : 0]));
     (chain as any).fetchRawTxHexBulk = async (ids: string[]) => new Map(ids.map((x) => [x.toLowerCase(), fc.SRC.get(x) as string]));
@@ -149,7 +150,7 @@ test('r23 Electrum: Suche → EINE ElectrumSV-Wallet (m/0/i + m/1/i), Saldo = al
     assert.equal(tx.inputs.length, 3, 'alle drei Münzen');
     assert.equal(tx.outputs.length, 1);
   } finally {
-    Object.assign(chain as any, { fetchAddressUtxos: orig.u, fetchAddressUtxosRaw: orig.ur, fetchBalancesBulk: orig.bb, fetchAddressesUsed: orig.au, fetchRawTxHexBulk: orig.bulk, broadcastTx: orig.bc });
+    Object.assign(chain as any, { fetchAddressUtxos: orig.u, fetchAddressUtxosRaw: orig.ur, fetchAddressUtxosRawBulk: orig.urb, fetchBalancesBulk: orig.bb, fetchAddressesUsed: orig.au, fetchRawTxHexBulk: orig.bulk, broadcastTx: orig.bc });
     funds.clearFundsSession();
   }
   // Desktop findet mit denselben Kettendaten dieselben Pfade

@@ -1,4 +1,4 @@
-/** r4: offizieller BIP39-Testvektor (abandon … about) auf BIP44-/Exodus-Pfaden unabhängig nachgerechnet (eigene BIP32-Implementierung mit noble, nicht @bsv/sdk). */
+/** r4: offizieller BIP39-Testvektor (abandon … about) auf BIP44-/Exodus-Pfaden separat nachgerechnet (eigene BIP32-Implementierung mit noble, nicht @bsv/sdk). */
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { hmac } from '@noble/hashes/hmac.js';

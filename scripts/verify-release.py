@@ -23,7 +23,7 @@ badging = subprocess.run([AAPT2, 'dump', 'badging', apk], capture_output=True, t
 xml = subprocess.run([AAPT2, 'dump', 'xmltree', '--file', 'AndroidManifest.xml', apk], capture_output=True, text=True).stdout
 check('Paketname de.kallubi.wallet', "package: name='de.kallubi.wallet'" in badging)
 vc = re.search(r"versionCode='(\d+)' versionName='([^']+)'", badging)
-check('versionCode 10511, versionName 1.0.4', bool(vc) and int(vc.group(1)) == 10511 and vc.group(2) == '1.0.4', vc.group(0) if vc else '')
+check('versionCode 10523, versionName 1.0.5', bool(vc) and int(vc.group(1)) == 10523 and vc.group(2) == '1.0.5', vc.group(0) if vc else '')
 check('targetSdk 36', "targetSdkVersion:'36'" in badging)
 check('nicht debuggable', re.search(r':debuggable\(0x[0-9a-f]+\)=true', xml) is None and 'application-debuggable' not in badging)
 check('allowBackup=false', re.search(r':allowBackup\(0x[0-9a-f]+\)=false', xml) is not None)

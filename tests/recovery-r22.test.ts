@@ -187,10 +187,11 @@ test('r22 PRIO: wiederhergestellte Wallet – Saldo = alle Münzen (Empfang, Wec
   assert.equal(plan.paths.length, 1);
   const primary = plan.paths[0];
   const extraPaths = plan.knownPaths;
-  const orig = { u: (chain as any).fetchAddressUtxos, ur: (chain as any).fetchAddressUtxosRaw, bb: (chain as any).fetchBalancesBulk, au: (chain as any).fetchAddressesUsed, bulk: (chain as any).fetchRawTxHexBulk, bc: (chain as any).broadcastTx, draw: DCHAIN ? DCHAIN.rawTx : null };
+  const orig = { u: (chain as any).fetchAddressUtxos, ur: (chain as any).fetchAddressUtxosRaw, urb: (chain as any).fetchAddressUtxosRawBulk, bb: (chain as any).fetchBalancesBulk, au: (chain as any).fetchAddressesUsed, bulk: (chain as any).fetchRawTxHexBulk, bc: (chain as any).broadcastTx, draw: DCHAIN ? DCHAIN.rawTx : null };
   try {
     (chain as any).fetchAddressUtxos = async (x: string) => (fc.UTXO.get(x) ?? []).map((u) => ({ ...u }));
     (chain as any).fetchAddressUtxosRaw = async (x: string) => (fc.UTXO.get(x) ?? []).map((u) => ({ ...u }));
+    (chain as any).fetchAddressUtxosRawBulk = async (xs: string[]) => new Map(xs.map((x) => [x, (fc.UTXO.get(x) ?? []).map((u) => ({ ...u }))]));
     (chain as any).fetchBalancesBulk = async (xs: string[]) => new Map(xs.map((x) => [x, fc.FUND.get(x) ?? 0]));
     (chain as any).fetchAddressesUsed = async (xs: string[]) => new Map(xs.map((x) => [x, fc.FUND.has(x) ? 1 : 0]));
     (chain as any).fetchRawTxHexBulk = async (ids: string[]) => new Map(ids.map((x) => [x.toLowerCase(), fc.SRC.get(x) as string]));
@@ -229,7 +230,7 @@ test('r22 PRIO: wiederhergestellte Wallet – Saldo = alle Münzen (Empfang, Wec
     const prep = await DCORE.prepareSend({ priv: dk.priv, fromAddr: dk.address, network: 'main', recipients: [{ address: RCPT, satoshis: max }], feeRate: 'auto', sources });
     assert.equal(prep.raw, aRaw, 'TX Android ≠ Desktop');
   } finally {
-    (chain as any).fetchAddressUtxos = orig.u; (chain as any).fetchAddressUtxosRaw = orig.ur; (chain as any).fetchBalancesBulk = orig.bb; (chain as any).fetchAddressesUsed = orig.au; (chain as any).fetchRawTxHexBulk = orig.bulk; (chain as any).broadcastTx = orig.bc;
+    (chain as any).fetchAddressUtxos = orig.u; (chain as any).fetchAddressUtxosRaw = orig.ur; (chain as any).fetchAddressUtxosRawBulk = orig.urb; (chain as any).fetchBalancesBulk = orig.bb; (chain as any).fetchAddressesUsed = orig.au; (chain as any).fetchRawTxHexBulk = orig.bulk; (chain as any).broadcastTx = orig.bc;
     if (DCHAIN) DCHAIN.rawTx = orig.draw;
   }
 });

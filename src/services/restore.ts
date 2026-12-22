@@ -89,8 +89,14 @@ export class HdDeriver {
     if (!k) throw new Error('no private key for ' + path);
     return k as PrivateKey;
   }
+  /** 1.0.5 Leistung: Adresse je Pfad merken (gleiche Eingabe = gleiche Adresse). Spart beim wiederholten Laden die teure Schlüssel-/Adressrechnung auf dem JS-Thread. */
+  private addrCache = new Map<string, string>();
   address(path: string): string {
-    return this.privateKey(path).toPublicKey().toAddress(sdkNetName(this.net));
+    const hit = this.addrCache.get(path);
+    if (hit !== undefined) return hit;
+    const a = this.privateKey(path).toPublicKey().toAddress(sdkNetName(this.net));
+    this.addrCache.set(path, a);
+    return a;
   }
 }
 

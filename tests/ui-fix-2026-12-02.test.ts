@@ -74,7 +74,7 @@ test('Parität: Coin-Daten byte-gleich in Android, Proxy und Desktop', () => {
   const body = (s: string) => { const i = s.indexOf('{\n "version"'); return JSON.parse(s.slice(i, s.indexOf('\n};', i) + 2)); };
   const d = body(R('src/services/swapCoins.ts'));
   assert.deepEqual(body(R('worker/src/coins.js')), d);
-  const desk = process.env.KALLUBI_DESKTOP || path.join(root, '..', 'kallubi-wallet-desktop');
+  const desk = process.env.KALLUBI_DESKTOP || path.join(root, '..', 'desktop');
   const f = path.join(desk, 'swap-coins.js');
   if (fs.existsSync(f)) assert.deepEqual(body(fs.readFileSync(f, 'utf8')), d);
 });
@@ -114,7 +114,7 @@ test('Offline senden: Auto/Eigene Gebühr (100–1000 sat/kB), 50-sat-Minimum un
     const v = (OFFLINE_STRINGS as Record<string, readonly string[]>)[k]; assert.ok(v && v[0] && v[1], k);
   }
   // gleiche Texte wie Desktop
-  const desk = process.env.KALLUBI_DESKTOP || path.join(root, '..', 'kallubi-wallet-desktop');
+  const desk = process.env.KALLUBI_DESKTOP || path.join(root, '..', 'desktop');
   const f = path.join(desk, 'offline-strings.js');
   if (fs.existsSync(f)) {
     const w: { OFFLINE_STRINGS?: Record<string, string[]> } = {};

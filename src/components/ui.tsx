@@ -77,9 +77,9 @@ export function Btn({
   );
 }
 
-export function Chip({ title, on, onPress, testID }: { title: string; on?: boolean; onPress?: () => void; testID?: string }) {
+export function Chip({ title, on, onPress, testID, compact }: { title: string; on?: boolean; onPress?: () => void; testID?: string; compact?: boolean }) {
   return (
-    <Pressable testID={testID} onPress={onPress} onPressIn={() => noteActivity()} style={({ pressed }) => [s.chip, on && s.chipOn, pressed && TAP_PRESSED]} accessibilityRole="button" accessibilityState={{ selected: !!on }} hitSlop={6}>
+    <Pressable testID={testID} onPress={onPress} onPressIn={() => noteActivity()} style={({ pressed }) => [s.chip, compact && s.chipCompact, on && s.chipOn, pressed && TAP_PRESSED]} accessibilityRole="button" accessibilityState={{ selected: !!on }} hitSlop={6}>
       <View pointerEvents="none"><Text style={[s.chipText, on && s.chipTextOn]}>{title}</Text></View>
     </Pressable>
   );
@@ -191,6 +191,7 @@ const s = themed(() => StyleSheet.create({
   linkText: { color: colors.goldText, fontWeight: '700' },
   small: { minHeight: 38, paddingVertical: 8, paddingHorizontal: 12 },
   chip: { minHeight: 36, justifyContent: 'center', borderWidth: 1, borderColor: colors.line2, borderRadius: 999, paddingHorizontal: 14, paddingVertical: 8, backgroundColor: colors.card2 },
+  chipCompact: { paddingHorizontal: 8 },
   chipOn: { borderColor: colors.gold, backgroundColor: colors.goldTint },
   chipText: { color: colors.muted, fontWeight: '700', fontSize: 13 },
   chipTextOn: { color: colors.goldText },

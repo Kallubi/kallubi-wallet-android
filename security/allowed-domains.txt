@@ -10,4 +10,4 @@ api.coingecko.com         # Kurs (EUR/USD), öffentlich, ohne Schlüssel (nur Ma
 exolix.com                # nur Links im Swap-Tab (Bedingungen/Status im Browser; die App spricht nur mit dem Kallubi-Swap-Proxy)
 x.com                     # Support-Link (öffnet den Browser): https://x.com/KallubiBSV
 swap.kallubi-bsv-explorer.de  # Kallubi-Swap-Proxy (Cloudflare Worker, nur wenn Tausch-Flag an ist; genau dieser Host)
-updates.kallubi-bsv-explorer.de  # Owner-OK B4: Update-Prüfung (signierte latest.json + APK-Download, Kallubi-eigener R2-Speicher über eigene Domain; Signatur + SHA-256 werden in der App geprüft)
+updates.kallubi-bsv-explorer.de  # Karl-OK B4: Update-Prüfung (signierte latest.json + APK-Download, Kallubi-eigener R2-Speicher über eigene Domain; Signatur + SHA-256 werden in der App geprüft)

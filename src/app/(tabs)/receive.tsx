@@ -1,5 +1,7 @@
-import { useRef, useState } from 'react';
-import { Keyboard, Platform, StyleSheet, Text, View } from 'react-native';
+import { useCallback, useRef, useState } from 'react';
+import { useFocusEffect } from 'expo-router';
+import { RECEIVE_CHECK_MS } from '@/config/wallet';
+import { AppState, Keyboard, Platform, StyleSheet, Text, View } from 'react-native';
 import * as FileSystem from 'expo-file-system/legacy';
 import * as Sharing from 'expo-sharing';
 import { withSystemDialog } from '@/services/appLock';
@@ -16,9 +18,19 @@ import { approxFiat } from '@/services/fiat';
 import { saveBackupToFolder, saveErrorText } from '@/services/saveBackup';
 import { SafeScroll } from '@/components/safe';
 import { limitAmountInput } from '@/services/amountInput';
+import { lx } from '@/i18n/lang';
+import { amountMachine } from '@/services/amountInput';
 
 export default function ReceiveScreen() {
-  const { session, lang, prices, currency } = useWallet();
+  const { session, lang, prices, currency, receive, checkReceive } = useWallet();
+  // 1.0.5: check the shown address right away and every 10 s while this screen is open (app in the foreground)
+  useFocusEffect(
+    useCallback(() => {
+      checkReceive().catch(() => {});
+      const t = setInterval(() => { if (AppState.currentState === 'active') checkReceive().catch(() => {}); }, RECEIVE_CHECK_MS);
+      return () => clearInterval(t);
+    }, [checkReceive])
+  );
   const R = useR4();
   const [copied, setCopied] = useState(false);
   const [reqOpen, setReqOpen] = useState(false);
@@ -30,12 +42,14 @@ export default function ReceiveScreen() {
   const [qrErr, setQrErr] = useState<string | null>(null);
   if (!session) return null;
   const de = lang === 'DE';
-  const address = session.wallet.address;
+  // 1.0.5: rotating receive address (HD wallets); fixed wallets keep their one address
+  const rotating = !!(receive && receive.rotating && receive.address);
+  const address = rotating ? receive!.address : session.wallet.address;
   // Zahlungsanfrage (BIP21-Stil): bitcoin:<Adresse>?amount=<BSV>&label=<Notiz>
   let reqSats: number | undefined;
   let reqErr = false;
   if (reqAmt.trim()) {
-    try { reqSats = bsvToSats(reqAmt.trim().replace(',', '.')); } catch { reqErr = true; }
+    try { reqSats = bsvToSats(amountMachine(reqAmt) ?? ''); } catch { reqErr = true; }
   }
   const reqUri = reqOpen && !reqErr && (reqSats || reqLabel.trim()) ? buildPaymentUri({ address, amountSats: reqSats, label: reqLabel.trim() || undefined }) : null;
   const qrValue = reqUri ?? address;
@@ -48,7 +62,7 @@ export default function ReceiveScreen() {
       const b64: string = await new Promise((res, rej) => { if (!qrRef.current?.toDataURL) return rej(new Error('qr')); qrRef.current.toDataURL((d: string) => res(d)); });
       if (how === 'save') {
         const r = await saveBackupToFolder(FileSystem.StorageAccessFramework as any, b64, name, FileSystem.EncodingType.Base64, 'image/png');
-        setQrMsg(r.status === 'saved' ? (de ? `Gespeichert: ${r.name}` : `Saved: ${r.name}`) : (de ? 'Abgebrochen – nichts gespeichert.' : 'Cancelled – nothing saved.'));
+        setQrMsg(r.status === 'saved' ? (lx(lang, "inline.receive.01", (`Gespeichert: ${r.name}`), (`Saved: ${r.name}`))) : (lx(lang, "inline.receive.02", ('Abgebrochen – nichts gespeichert.'), ('Cancelled – nothing saved.'))));
       } else {
         const path = FileSystem.cacheDirectory + name;
         try {
@@ -56,25 +70,30 @@ export default function ReceiveScreen() {
           await withSystemDialog('share', () => Sharing.shareAsync(path, { mimeType: 'image/png', dialogTitle: 'Kallubi QR', UTI: 'public.png' }));
         } finally { await FileSystem.deleteAsync(path, { idempotent: true }).catch(() => {}); }
       }
-    } catch (e) { setQrErr(how === 'save' ? saveErrorText(de, e) : (de ? 'Teilen nicht möglich.' : 'Could not share.')); }
+    } catch (e) { setQrErr(how === 'save' ? saveErrorText(lang, e) : (lx(lang, "inline.more.05", ('Teilen nicht möglich.'), ('Could not share.')))); }
   };
   return (
     <SafeScroll wrapStyle={styles.wrap} testID="receive">
-      <Text style={styles.title}>{de ? 'Empfangen' : 'Receive'}</Text>
+      <Text style={styles.title}>{lx(lang, "inline.history.10", ('Empfangen'), ('Receive'))}</Text>
       <Text style={styles.sub}>
         {walletNet(session.wallet) === 'test'
-          ? (de ? 'Nur BSV-Testnet-Coins an diese Adresse (Testgeld ohne Wert)' : 'BSV testnet coins only to this address (test money, no value)')
-          : (de ? 'Nur BSV · Mainnet an diese Adresse' : 'BSV only · Mainnet to this address')}
+          ? (lx(lang, "inline.receive.03", ('Nur BSV-Testnet-Coins an diese Adresse (Testgeld ohne Wert)'), ('BSV testnet coins only to this address (test money, no value)')))
+          : (lx(lang, "inline.receive.04", ('Nur BSV · Mainnet an diese Adresse'), ('BSV only · Mainnet to this address')))}
       </Text>
 
       <View style={styles.card}>
         <View style={styles.qrBox}>
           <QRCode value={qrValue} size={220} backgroundColor="#fff" color="#000" getRef={(c: any) => { qrRef.current = c; }} />
         </View>
-        <Text style={styles.kicker}>{de ? 'DEINE ADRESSE' : 'YOUR ADDRESS'}</Text>
-        <Text selectable style={styles.addr}>
+        <Text style={styles.kicker}>{lx(lang, "inline.receive.05", ('DEINE ADRESSE'), ('YOUR ADDRESS'))}</Text>
+        <Text selectable style={styles.addr} testID="rc-address">
           {address}
         </Text>
+        {rotating ? (
+          <Text style={styles.hint} testID="rc-rotate-hint">
+            {lx(lang, "inline.receive.06", ('Neue Adresse für jede Zahlung – alte Adressen bleiben gültig.'), ('New address for each payment – old addresses stay valid.'))}
+          </Text>
+        ) : null}
         <Tap
           style={styles.gold}
           onPress={async () => {
@@ -84,22 +103,20 @@ export default function ReceiveScreen() {
           }}
         >
           <Text style={styles.goldText}>
-            {copied ? (de ? 'Kopiert ✓ (wird in 60 s geleert)' : 'Copied ✓ (cleared in 60 s)') : de ? 'Adresse kopieren' : 'Copy address'}
+            {copied ? (lx(lang, "inline.receive.07", ('Kopiert ✓ (wird in 60 s geleert)'), ('Copied ✓ (cleared in 60 s)'))) : lx(lang, "inline.receive.08", ('Adresse kopieren'), ('Copy address'))}
           </Text>
         </Tap>
         {Platform.OS === 'android' ? (
           <View style={{ gap: 8 }}>
-            <Text style={styles.hint}>{de ? 'QR-Code als Bild (enthält nur die öffentliche Adresse bzw. die Zahlungsanfrage, keine Schlüssel):' : 'QR code as image (contains only the public address or payment request, no keys):'}</Text>
-            <Btn testID="rc-qr-save" kind="ghost" title={de ? 'QR in Ordner speichern' : 'Save QR to folder'} onPress={() => exportQr('save')} />
-            <Btn testID="rc-qr-share" kind="ghost" title={de ? 'QR teilen' : 'Share QR'} onPress={() => exportQr('share')} />
+            <Text style={styles.hint}>{lx(lang, "inline.receive.09", ('QR-Code als Bild (enthält nur die öffentliche Adresse bzw. die Zahlungsanfrage, keine Schlüssel):'), ('QR code as image (contains only the public address or payment request, no keys):'))}</Text>
+            <Btn testID="rc-qr-save" kind="ghost" title={lx(lang, "inline.receive.10", ('QR in Ordner speichern'), ('Save QR to folder'))} onPress={() => exportQr('save')} />
+            <Btn testID="rc-qr-share" kind="ghost" title={lx(lang, "inline.receive.11", ('QR teilen'), ('Share QR'))} onPress={() => exportQr('share')} />
             {qrMsg ? <Text style={ui.ok}>{qrMsg}</Text> : null}
             {qrErr ? <Text style={ui.err}>{qrErr}</Text> : null}
           </View>
         ) : null}
         <Text style={styles.hint}>
-          {de
-            ? 'Unbestätigte Eingänge erscheinen nach Refresh (confirmed + mempool).'
-            : 'Unconfirmed deposits show after refresh (confirmed + mempool).'}
+          {lx(lang, "inline.receive.12", ('Unbestätigte Eingänge erscheinen nach Refresh (confirmed + mempool).'), ('Unconfirmed deposits show after refresh (confirmed + mempool).'))}
         </Text>
       </View>
 

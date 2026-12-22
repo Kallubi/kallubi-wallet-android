@@ -3,7 +3,7 @@
 Stray-file scan of a finished APK (wallet or signer). No network. Never prints file contents, only paths and rule names.
   python3 scripts/scan-apk-contents.py <app.apk>      → exit 1 on any finding
 Same idea as the desktop `scripts/check-asar.js` (SEC-07 of the security review): the build must not carry anything that is not
-meant to ship. Checks, independent of each other:
+meant to ship. Checks, each on its own:
   1. names: *.enc*, *seed*, wallet*.json, .env*, key/keystore files, *.bak*, dev scripts (*.mjs, *.sh, *.py, step*, apply-sweep*,
      test-core*), source maps, tests/docs/scripts folders, package.json/README, TypeScript sources
   2. content (every small text-like file, and the JS bundle as bytes): encrypted wallet blob (salt+iv+tag+data JSON under any name),

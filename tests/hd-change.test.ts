@@ -29,7 +29,7 @@ const CTX = ctxOf();
 const chg = (i: number) => deriveAddress(SEED, changePath(BASE, i), '', 'main');
 
 /* ---------- Ableitung (Testvektoren, identisch zum Desktop) ---------- */
-test('Vektoren: …/1/i aus dem Seed (abandon…about), unabhängig gegengeprüft', () => {
+test('Vektoren: …/1/i aus dem Seed (abandon…about), separat gegengeprüft', () => {
   assert.equal(deriveAddress(SEED, "m/44'/0'/0'/0/0", '', 'main'), '1LqBGSKuX5yYUonjxT5qGfpUsXKYYWeabA');
   assert.equal(chg(0), '1J3J6EvPrv8q6AC3VCjWV45Uf3nssNMRtH');
   assert.equal(chg(1), '13vKxXzHXXd8HquAYdpkJoi9ULVXUgfpS5');
@@ -440,7 +440,8 @@ test('Kallubi-Pfad und gehärtete/Kette-2-Pfade: Wechselgeld bleibt an der Sende
   const tx = Transaction.fromHex(L.broadcasts[0]);
   assert.equal(tx.outputs.length, 2);
   assert.equal(tx.outputs[1].lockingScript.toHex(), new P2PKH().lock(KA).toHex());
-  assert.deepEqual(await ownAddresses(ctxOf('kallubi', KA)), [KA]);
+  // 1.0.5: Kallubi wallets rotate their RECEIVE address onto m/44'/0'/0'/0/i (KA used → /0/0 shown); change stays at KA
+  assert.deepEqual(await ownAddresses(ctxOf('kallubi', KA)), [KA, deriveAddress(SEED, "m/44'/0'/0'/0/0", '', 'main')]);
   assert.equal(chainView(ctxOf("m/44'/0'/0'/2/0")), null);
 });
 

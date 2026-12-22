@@ -1,3 +1,4 @@
+import { isExtraLang, xl } from '@/locales/langs';
 /**
  * r4 – Haftungs-Hinweis (EN + DE) für die App ("Einstellungen → Rechtliches") und – als gleicher Text – für die
  * Download-Seite (DISCLAIMER-download-page.md). Keine Rechtsberatung: vor Veröffentlichung juristisch prüfen lassen.
@@ -56,4 +57,19 @@ export function disclaimerMarkdown(): string {
     return `## ${d.heading}\n\n${d.intro}\n\n${d.points.map((p) => `- **${p.title}.** ${p.body}`).join('\n')}\n`;
   };
   return block('EN') + '\n---\n\n' + block('DE');
+}
+
+/** i18n-105: legal texts in the chosen language; additional languages from src/locales/langs.ts, English if a text is missing. */
+export function legalFor(lang: string): (typeof LEGAL)['EN'] {
+  if (lang === 'DE') return LEGAL.DE;
+  if (!isExtraLang(lang)) return LEGAL.EN;
+  const en = LEGAL.EN;
+  return {
+    heading: xl(lang, 'legal.heading', en.heading),
+    intro: xl(lang, 'legal.intro', en.intro),
+    points: en.points.map((p, i) => ({ title: xl(lang, `legal.p${i + 1}T`, p.title), body: xl(lang, `legal.p${i + 1}B`, p.body) })),
+    accept: xl(lang, 'legal.accept', en.accept),
+    readAgain: xl(lang, 'legal.readAgain', en.readAgain),
+    beta: xl(lang, 'legal.beta', en.beta),
+  };
 }

@@ -173,6 +173,7 @@ test('Parität: gleiche Münzen + gleicher Empfänger → Android und Desktop ba
   const deskChainMod = require(deskChain as string);
   const mem = new Map<string, string>();
   setChangeBackend({ get: async (k: string) => mem.get(k) ?? null, set: async (k: string, v: string) => { mem.set(k, v); } });
+  const orig2 = { raw: (chain as any).fetchAddressUtxosRaw, rawBulk: (chain as any).fetchAddressUtxosRawBulk, bal: (chain as any).fetchBalancesBulk };
   const orig = { utx: (chain as any).fetchAddressUtxos, bulk: (chain as any).fetchRawTxHexBulk, bc: (chain as any).broadcastTx, draw: deskChainMod.rawTx, used: (chain as any).fetchAddressesUsed };
   // r24: Android sucht jetzt (wie Desktop) beim Laden je Konto (m/44'/0'/0') – gefälschte Kette: alle anderen Adressen unbenutzt
   (chain as any).fetchAddressesUsed = async (xs: string[]) => new Map(xs.map((x) => [x, x === addr ? 1 : 0]));
@@ -191,7 +192,10 @@ test('Parität: gleiche Münzen + gleicher Empfänger → Android und Desktop ba
       }
       const total = utxos.reduce((s, u) => s + u.value, 0);
       const recips = Array.from({ length: 1 + ri(2) }, () => ({ address: randAddr(0), sats: Math.max(55, ri(Math.floor(total / 3))) }));
-      (chain as any).fetchAddressUtxos = async () => utxos.map((u) => ({ ...u }));
+      (chain as any).fetchAddressUtxos = async (x: string) => (x === addr ? utxos.map((u) => ({ ...u })) : []); // 1.0.5: Kallubi wallets also load their receive chain – coins only at the Kallubi address
+      (chain as any).fetchAddressUtxosRaw = async (x: string) => (x === addr ? utxos.map((u) => ({ ...u })) : []);
+      (chain as any).fetchAddressUtxosRawBulk = async (xs: string[]) => new Map(xs.map((x) => [x, x === addr ? utxos.map((u) => ({ ...u })) : []]));
+      (chain as any).fetchBalancesBulk = async (xs: string[]) => new Map(xs.map((x) => [x, x === addr ? total : 0]));
       (chain as any).fetchRawTxHexBulk = async (ids: string[]) => new Map(ids.map((x) => [x.toLowerCase(), served.get(x) as string]));
       let aRaw: string | null = null;
       (chain as any).broadcastTx = async (raw: string) => { aRaw = raw; throw Object.assign(new Error('HTTP 400 test – nicht senden'), { code: 'TEST_NO_SEND' }); };
@@ -207,6 +211,7 @@ test('Parität: gleiche Münzen + gleicher Empfänger → Android und Desktop ba
       if (aRaw && dRaw) { both++; assert.equal(aRaw, dRaw, 'TX unterschiedlich (Fall ' + c + ')'); same++; }
     }
   } finally {
+    (chain as any).fetchAddressUtxosRaw = orig2.raw; (chain as any).fetchAddressUtxosRawBulk = orig2.rawBulk; (chain as any).fetchBalancesBulk = orig2.bal;
     (chain as any).fetchAddressUtxos = orig.utx; (chain as any).fetchRawTxHexBulk = orig.bulk; (chain as any).broadcastTx = orig.bc; deskChainMod.rawTx = orig.draw; (chain as any).fetchAddressesUsed = orig.used;
   }
   assert.ok(both >= 20, 'zu wenige gebaute Paare: ' + both);

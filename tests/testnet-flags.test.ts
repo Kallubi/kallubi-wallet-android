@@ -143,18 +143,20 @@ test('Flags: Build-Variablen werden gelesen (Kindprozess)', () => {
   const run = (env: Record<string, string>) => JSON.parse(execFileSync(process.execPath, ['-e',
     `require('${root}/scripts/ts-register'); const f=require('${root}/src/config/features'); console.log(JSON.stringify(f.FEATURES))`],
     { env: { ...baseEnv, ...env }, encoding: 'utf8' }).trim());
-  assert.deepEqual(run({ EXPO_PUBLIC_KALLUBI_SWAP: '1', EXPO_PUBLIC_KALLUBI_NODE: 'auto', EXPO_PUBLIC_KALLUBI_TESTNET: '0' }), { SWAP: true, SELL: false, NODE_BROADCAST: 'auto', TESTNET: false, OFFLINE: true, OFFLINE_MAINNET: false });
-  assert.deepEqual(run({ EXPO_PUBLIC_KALLUBI_SWAP: 'yes', EXPO_PUBLIC_KALLUBI_NODE: 'maybe' }), { SWAP: false, SELL: false, NODE_BROADCAST: 'auto', TESTNET: true, OFFLINE: true, OFFLINE_MAINNET: false });
+  assert.deepEqual(run({ EXPO_PUBLIC_KALLUBI_SWAP: '1', EXPO_PUBLIC_KALLUBI_NODE: 'auto', EXPO_PUBLIC_KALLUBI_TESTNET: '0' }), { SWAP: true, SELL: false, NODE_BROADCAST: 'auto', TESTNET: false, OFFLINE: false, OFFLINE_MAINNET: true });
+  assert.deepEqual(run({ EXPO_PUBLIC_KALLUBI_SWAP: 'yes', EXPO_PUBLIC_KALLUBI_NODE: 'maybe' }), { SWAP: false, SELL: false, NODE_BROADCAST: 'auto', TESTNET: true, OFFLINE: false, OFFLINE_MAINNET: true });
   assert.equal(run({ EXPO_PUBLIC_KALLUBI_NODE: 'off' }).NODE_BROADCAST, 'off');
   // r4: Verkauf nur mit SWAP=1 UND SELL=1
   assert.equal(run({ EXPO_PUBLIC_KALLUBI_SELL: '1' }).SELL, false);
   assert.equal(run({ EXPO_PUBLIC_KALLUBI_SWAP: '1', EXPO_PUBLIC_KALLUBI_SELL: '1' }).SELL, true);
-  // Offline senden (Beta): Standard an, mit EXPO_PUBLIC_KALLUBI_OFFLINE=0 aus; ohne Testnet nie sichtbar
-  assert.equal(run({}).OFFLINE, true);
+  // 1.0.5: Offline-Signer in diesem Release Standard AUS; nur EXPO_PUBLIC_KALLUBI_OFFLINE=1 schaltet ein
+  assert.equal(run({}).OFFLINE, false);
   assert.equal(run({ EXPO_PUBLIC_KALLUBI_OFFLINE: '0' }).OFFLINE, false);
-  // R3 (Punkt 13): Offline-Signer im Mainnet nur mit EXPO_PUBLIC_KALLUBI_OFFLINE_MAINNET=1 (bis Owner Mainnet-Test KB-54)
-  assert.equal(run({ EXPO_PUBLIC_KALLUBI_OFFLINE_MAINNET: 'true' }).OFFLINE_MAINNET, false);
+  assert.equal(run({ EXPO_PUBLIC_KALLUBI_OFFLINE: '1' }).OFFLINE, true);
+  // 1.0.5: Offline-Signer im Mainnet ist Standard AN; nur EXPO_PUBLIC_KALLUBI_OFFLINE_MAINNET=0 schaltet aus
+  assert.equal(run({}).OFFLINE_MAINNET, true);
   assert.equal(run({ EXPO_PUBLIC_KALLUBI_OFFLINE_MAINNET: '1' }).OFFLINE_MAINNET, true);
+  assert.equal(run({ EXPO_PUBLIC_KALLUBI_OFFLINE_MAINNET: '0' }).OFFLINE_MAINNET, false);
 });
 
 test('Flags: Tausch-Tab, Tausch-Seite und Schnellzugriff sind am Flag verdrahtet', () => {

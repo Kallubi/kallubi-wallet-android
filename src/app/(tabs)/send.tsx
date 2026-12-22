@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { Keyboard, Linking, Modal, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
+import { Keyboard, Linking, Modal, ScrollView, StyleSheet, Text, TextInput, View, useWindowDimensions } from 'react-native';
 import { CameraView, useCameraPermissions } from 'expo-camera';
 import { withSystemDialog } from '@/services/appLock';
 import { useFocusEffect } from 'expo-router';
@@ -34,6 +34,8 @@ import { useReAuth } from '@/components/ReAuth';
 import { useObscuredTouchGuard } from '@/components/touchGuard';
 import { useR4 } from '@/components/useR4';
 import { modalCardBox, useModalPad } from '@/components/safe';
+import { lx } from '@/i18n/lang';
+import { numLocale } from '@/i18n/locale';
 
 const UNIT_LABEL: Record<AmountUnit, string> = { sats: 'sats', bsv: 'BSV', usd: '≈ USD', eur: '≈ EUR' };
 
@@ -48,6 +50,7 @@ type Sent = { txid: string; feeSats: number; outSats: number; to: Recipient[] };
 type FeeMode = FeeTier | 'custom';
 
 export default function SendScreen() {
+  const narrowScreen = useWindowDimensions().width < 340;
   const modalPad = useModalPad(); // UI-Fix 2.12.: Dialoge frei von Status-/Navigationsleiste
   useObscuredTouchGuard();
   const { session, walletCtx, sats, noteSent, lang, advanced, prices, refreshPrices, currency, hideAmounts } = useWallet();
@@ -225,7 +228,7 @@ export default function SendScreen() {
     if (!permission?.granted) {
       const r = await withSystemDialog('camera-permission', () => requestPermission()); // 1.0.4: Kamera-Abfrage sperrt nicht
       if (!r.granted) {
-        setErr(de ? 'Kamera-Berechtigung nötig' : 'Camera permission required');
+        setErr(lx(lang, "inline.send.01", ('Kamera-Berechtigung nötig'), ('Camera permission required')));
         return;
       }
     }
@@ -251,7 +254,7 @@ export default function SendScreen() {
       const p = await planSendFee(walletCtx!, outSats, list.length, rateOrThrow());
       const { totalSats } = computeTotals(list, p.fee);
       if (sats == null) {
-        throw new Error(de ? 'Saldo unbekannt – bitte in der Übersicht aktualisieren' : 'Balance unknown – please refresh');
+        throw new Error(lx(lang, "inline.send.02", ('Saldo unbekannt – bitte in der Übersicht aktualisieren'), ('Balance unknown – please refresh')));
       }
       checkAffordable(sats, lockedSats, totalSats);
       setPendingList(list);
@@ -302,7 +305,7 @@ export default function SendScreen() {
         ticket: sendTicket.current ?? undefined, // RC2 (M1): nur einmal verwendbar
       });
       if (!/^[0-9a-f]{64}$/i.test(res.txid)) {
-        throw new Error(de ? `Broadcast unsicher: ${res.txid}` : `Broadcast uncertain: ${res.txid}`);
+        throw new Error(lx(lang, "inline.send.03", (`Broadcast unsicher: ${res.txid}`), (`Broadcast uncertain: ${res.txid}`)));
       }
       Keyboard.dismiss(); // 10511: nie mit offener Tastatur auf den Erfolgs-Bildschirm
       setSent({ txid: res.txid, feeSats: res.feeSats, outSats: res.totalSats - res.feeSats, to: pendingList });
@@ -321,7 +324,7 @@ export default function SendScreen() {
           const outSats = pendingList.reduce((x, r) => x + r.sats, 0);
           const p = await planSendFee(walletCtx!, outSats, pendingList.length, pendingFee.rate);
           setPendingFee(p);
-          setErr(de ? 'Die Gebühr hat sich geändert. Bitte die neue Gebühr prüfen und erneut bestätigen.' : 'The fee changed. Please check the new fee and confirm again.');
+          setErr(lx(lang, "inline.send.04", ('Die Gebühr hat sich geändert. Bitte die neue Gebühr prüfen und erneut bestätigen.'), ('The fee changed. Please check the new fee and confirm again.')));
           return;
         } catch {
           /* unten: Dialog schließen */
@@ -356,20 +359,20 @@ export default function SendScreen() {
           <Text style={styles.sub}>{t('sendSub')} · {session && walletNet(session.wallet) === 'test' ? 'Testnet' : 'Mainnet'}</Text>
         </View>
         <View style={styles.availBox}>
-          <Text style={styles.availK}>{de ? 'VERFÜGBAR' : 'AVAILABLE'}</Text>
+          <Text style={styles.availK}>{lx(lang, "inline.overview.01", ('VERFÜGBAR'), ('AVAILABLE'))}</Text>
           <Text style={styles.availV} testID="send-available">{spendable == null ? '—' : fmt(spendable)}</Text>
         </View>
       </View>
       {lockedSats > 0 ? (
         <Text style={styles.lockHint}>
-          {de ? `Davon App-gesperrt: ${fmt(lockedSats)} BSV (Timelock)` : `App-locked: ${fmt(lockedSats)} BSV (timelock)`}
+          {lx(lang, "inline.send.05", (`Davon App-gesperrt: ${fmt(lockedSats)} BSV (Timelock)`), (`App-locked: ${fmt(lockedSats)} BSV (timelock)`))}
         </Text>
       ) : null}
 
       <Card>
-        <View style={styles.rowBetween}>
+        <View style={[styles.rowBetween, { flexWrap: 'wrap', rowGap: 4 }]}>
           <Text style={styles.label}>{t('to')}</Text>
-          <View style={{ flexDirection: 'row', gap: 14 }}>
+          <View style={{ flexDirection: 'row', gap: 14, flexWrap: 'wrap', justifyContent: 'flex-end' }}>
             <Tap onPress={() => { Keyboard.dismiss(); setBookOpen(true); }} testID="send-book" hitSlop={8}>
               <Text style={styles.linkBtn}><Ionicons name="people-outline" size={13} /> {t('fromBook')}</Text>
             </Tap>
@@ -407,11 +410,11 @@ export default function SendScreen() {
           maxLength={22}
         />
         <View style={styles.unitRow} testID="send-unit">
-          {AMOUNT_UNITS.map((u) => <Chip key={u} testID={`send-unit-${u}`} title={UNIT_LABEL[u]} on={unit === u} onPress={() => switchUnit(u)} />)}
+          {AMOUNT_UNITS.map((u) => <Chip key={u} testID={`send-unit-${u}`} title={UNIT_LABEL[u]} on={unit === u} onPress={() => switchUnit(u)} compact={narrowScreen} />)}
         </View>
         {unitHint ? <Text style={ui.err} testID="send-amount-hint">{unitHint}</Text>
           : amtText.trim() !== '' && !amtRes.ok ? <Text style={ui.err} testID="send-amount-hint">{amountErrText(amtRes.err, lang)}</Text> : null}
-        {amtSatsNow > 0 && unit !== 'sats' ? <Text style={ui.hint} testID="send-amount-sats">{amtSatsNow.toLocaleString(de ? 'de-DE' : 'en-US')} sats = {formatBsvDisplay(amtSatsNow, lang)} BSV</Text> : null}
+        {amtSatsNow > 0 && unit !== 'sats' ? <Text style={ui.hint} testID="send-amount-sats">{amtSatsNow.toLocaleString(numLocale(lang), { numberingSystem: 'latn' })} sats = {formatBsvDisplay(amtSatsNow, lang)} BSV</Text> : null}
         {amtSatsNow > 0 && fiatOf(amtSatsNow) ? <Text style={ui.hint} testID="send-amount-fiat">{R('sdAmountFiat', { v: String(fiatOf(amtSatsNow)).replace('≈ ', '') })}</Text> : null}
         {reqNote ? <Text style={styles.known}>{reqNote}</Text> : null}
 
@@ -419,9 +422,9 @@ export default function SendScreen() {
           ? extras.map((row, i) => (
               <View key={i} style={{ gap: 8 }}>
                 <View style={styles.rowBetween}>
-                  <Text style={styles.label}>{de ? `Empfänger ${i + 2}` : `Recipient ${i + 2}`}</Text>
+                  <Text style={styles.label}>{lx(lang, "inline.send.06", (`Empfänger ${i + 2}`), (`Recipient ${i + 2}`))}</Text>
                   <Tap hitSlop={10} onPress={() => setExtras((list) => list.filter((_, j) => j !== i))}>
-                    <Text style={styles.linkBtn}>{de ? 'Entfernen' : 'Remove'}</Text>
+                    <Text style={styles.linkBtn}>{lx(lang, "inline.send.07", ('Entfernen'), ('Remove'))}</Text>
                   </Tap>
                 </View>
                 <TextInput spellCheck={false} autoComplete="off" importantForAutofill="no" style={[styles.input, { fontFamily: mono, fontSize: 13 }]} value={row.address} autoCapitalize="none" placeholder={session && walletNet(session.wallet) === 'test' ? 'm… / n…' : '1…'} placeholderTextColor={colors.dim}
@@ -446,7 +449,7 @@ export default function SendScreen() {
           : null}
         {advanced ? (
           <Tap style={{ minHeight: 44, justifyContent: 'center' }} hitSlop={8} onPress={() => setExtras((list) => (list.length >= 19 ? list : [...list, { address: '', amount: '', unit: DEFAULT_SEND_UNIT }]))}>
-            <Text style={styles.linkBtn}>+ {de ? 'Weiteren Empfänger' : 'Add recipient'}</Text>
+            <Text style={styles.linkBtn}>+ {lx(lang, "inline.send.08", ('Weiteren Empfänger'), ('Add recipient'))}</Text>
           </Tap>
         ) : null}
 
@@ -460,10 +463,10 @@ export default function SendScreen() {
               return (
                 <Tap key={o.tier} testID={'fee-' + o.tier} accessibilityRole="button" accessibilityState={{ selected: on }}
                   style={[styles.tier, on && styles.tierOn]} onPress={() => setFeeMode(o.tier)}>
-                  <Text style={[styles.tierName, on && styles.tierNameOn]}>{feeLabel[o.tier]}</Text>
+                  <Text style={[styles.tierName, on && styles.tierNameOn]} numberOfLines={2} adjustsFontSizeToFit minimumFontScale={0.75} android_hyphenationFrequency="none">{feeLabel[o.tier]}</Text>
                   <Text style={styles.tierSats}>{R('fhSats', { s: o.sats })}</Text>
                   {f ? <Text style={styles.tierFiat}>{f}</Text> : null}
-                  <Text style={styles.tierRate}>{o.tier === 'normal' ? R('fhRec') : R('fhRate', { r: o.rate })}</Text>
+                  <Text style={styles.tierRate} android_hyphenationFrequency="none" numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.7}>{o.tier === 'normal' ? R('fhRec') : R('fhRate', { r: o.rate })}</Text>
                 </Tap>
               );
             })}
@@ -504,18 +507,16 @@ export default function SendScreen() {
           <View style={[styles.modalCard, modalCardBox]} testID="send-confirm">
             <Text style={styles.modalTitle}>{t('confirmTitle')}</Text>
             <View style={[styles.netBadge, walletNet(session.wallet) === 'test' ? styles.netBadgeTest : styles.netBadgeMain]} testID="confirm-net">
-              <Text style={styles.netBadgeText}>{walletNet(session.wallet) === 'test' ? (de ? '● TESTNET – Testgeld ohne Wert' : '● TESTNET – test money, no value') : (de ? '● MAINNET – ECHTES GELD' : '● MAINNET – REAL MONEY')}</Text>
+              <Text style={styles.netBadgeText}>{walletNet(session.wallet) === 'test' ? (lx(lang, "inline.send.09", ('● TESTNET – Testgeld ohne Wert'), ('● TESTNET – test money, no value'))) : (lx(lang, "inline.send.10", ('● MAINNET – ECHTES GELD'), ('● MAINNET – REAL MONEY')))}</Text>
             </View>
             {(() => {
               const w = sendWarnings(pendingOut + (pendingFee?.fee ?? 0), spendable);
-              if (w.isMax) return <Text style={styles.bigWarn} testID="confirm-warn-max">{de ? '⚠ Du sendest dein GESAMTES verfügbares Guthaben. Prüfe die Adresse Zeichen für Zeichen.' : '⚠ You are sending your ENTIRE available balance. Check the address character by character.'}</Text>;
-              if (w.isLarge) return <Text style={styles.bigWarn} testID="confirm-warn-large">{de ? '⚠ Großer Betrag. Prüfe die Adresse Zeichen für Zeichen – am besten zusätzlich mit einem kleinen Test-Betrag.' : '⚠ Large amount. Check the address character by character – ideally send a small test amount first.'}</Text>;
+              if (w.isMax) return <Text style={styles.bigWarn} testID="confirm-warn-max">{lx(lang, "inline.send.11", ('⚠ Du sendest dein GESAMTES verfügbares Guthaben. Prüfe die Adresse Zeichen für Zeichen.'), ('⚠ You are sending your ENTIRE available balance. Check the address character by character.'))}</Text>;
+              if (w.isLarge) return <Text style={styles.bigWarn} testID="confirm-warn-large">{lx(lang, "inline.send.12", ('⚠ Großer Betrag. Prüfe die Adresse Zeichen für Zeichen – am besten zusätzlich mit einem kleinen Test-Betrag.'), ('⚠ Large amount. Check the address character by character – ideally send a small test amount first.'))}</Text>;
               return null;
             })()}
             <Text style={styles.modalBody}>
-              {de
-                ? 'Adresse und Betrag genau prüfen. Nach dem Senden ist es nicht rückgängig zu machen.'
-                : 'Check address and amount carefully. Sending cannot be undone.'}
+              {lx(lang, "inline.send.13", ('Adresse und Betrag genau prüfen. Nach dem Senden ist es nicht rückgängig zu machen.'), ('Check address and amount carefully. Sending cannot be undone.'))}
             </Text>
             <ScrollView style={styles.summary} keyboardShouldPersistTaps="handled">
               {pendingList.map((r, i) => {
@@ -523,7 +524,7 @@ export default function SendScreen() {
                 return (
                   <View key={i} style={{ marginBottom: 6 }}>
                     <Text style={styles.sumLabel}>
-                      {pendingList.length > 1 ? (de ? `Empfänger ${i + 1} von ${pendingList.length}` : `Recipient ${i + 1} of ${pendingList.length}`) : de ? 'AN' : 'TO'}
+                      {pendingList.length > 1 ? (lx(lang, "inline.send.14", (`Empfänger ${i + 1} von ${pendingList.length}`), (`Recipient ${i + 1} of ${pendingList.length}`))) : lx(lang, "inline.send.15", ('AN'), ('TO'))}
                       {c ? ' · ' + c.name : ''}
                     </Text>
                     <Text style={styles.sumAddr} testID={'confirm-addr-' + i}>{groupAddress(r.address)}</Text>
@@ -535,17 +536,11 @@ export default function SendScreen() {
               <KV k={R('fhTotal')} v={`${fmt(pendingOut + (pendingFee?.fee ?? 0))} BSV${fiatOf(pendingOut + (pendingFee?.fee ?? 0)) ? ' · ' + fiatOf(pendingOut + (pendingFee?.fee ?? 0)) : ''}`} strong />
               {err ? <Text style={ui.err} testID="send-confirm-error">{err}</Text> : null}
               <Text style={[styles.sumShort, { marginTop: 8 }]}>
-                {de
-                  ? `Wechselgeld unter ${DUST_LIMIT_SATS} sats wird der Gebühr zugeschlagen. Gebühren über 10.000 sats werden blockiert.`
-                  : `Change below ${DUST_LIMIT_SATS} sats is added to the fee. Fees above 10,000 sats are blocked.`}
+                {lx(lang, "inline.send.16", (`Wechselgeld unter ${DUST_LIMIT_SATS} sats wird der Gebühr zugeschlagen. Gebühren über 10.000 sats werden blockiert.`), (`Change below ${DUST_LIMIT_SATS} sats is added to the fee. Fees above 10,000 sats are blocked.`))}
                 {' '}
                 {changeBaseFor(walletCtx)
-                  ? de
-                    ? 'Das Wechselgeld geht an eine neue, eigene Adresse deiner Wallet (aus deinem Seed, nie wiederverwendet).'
-                    : 'Change goes to a new address of your own wallet (from your seed, never reused).'
-                  : de
-                    ? 'Das Wechselgeld geht zurück an die Sendeadresse (Einzelschlüssel-Wallet).'
-                    : 'Change goes back to the sending address (single-key wallet).'}
+                  ? lx(lang, "inline.send.17", ('Das Wechselgeld geht an eine neue, eigene Adresse deiner Wallet (aus deinem Seed, nie wiederverwendet).'), ('Change goes to a new address of your own wallet (from your seed, never reused).'))
+                  : lx(lang, "inline.send.18", ('Das Wechselgeld geht zurück an die Sendeadresse (Einzelschlüssel-Wallet).'), ('Change goes back to the sending address (single-key wallet).'))}
               </Text>
             </ScrollView>
             <View style={styles.modalActions}>
@@ -582,7 +577,7 @@ export default function SendScreen() {
 
       <Modal visible={scanOpen} statusBarTranslucent navigationBarTranslucent animationType="slide" onRequestClose={() => setScanOpen(false)}>
         <View style={[styles.scanRoot, modalPad]}>
-          <Text style={styles.scanTitle}>{de ? 'QR-Code scannen' : 'Scan QR code'}</Text>
+          <Text style={styles.scanTitle}>{lx(lang, "inline.send.19", ('QR-Code scannen'), ('Scan QR code'))}</Text>
           <CameraView
             style={styles.camera}
             facing="back"
@@ -605,7 +600,7 @@ export default function SendScreen() {
               }
             }}
           />
-          <Text style={[styles.feeLine, { textAlign: 'center' }]}>{de ? 'Code groß ins Feld halten. Wenn er unscharf bleibt, Zoom.' : 'Fill the frame with the code. If it stays soft, zoom.'}</Text>
+          <Text style={[styles.feeLine, { textAlign: 'center' }]}>{lx(lang, "inline.send.20", ('Code groß ins Feld halten. Wenn er unscharf bleibt, Zoom.'), ('Fill the frame with the code. If it stays soft, zoom.'))}</Text>
           <View style={[ui.wrapRow, { justifyContent: 'center' }]}>
             {[0, 0.2, 0.4, 0.6].map((z) => (
               <Chip key={z} on={zoom === z} onPress={() => setZoom(z)} title={z === 0 ? '1×' : z === 0.2 ? '1.5×' : z === 0.4 ? '2×' : '3×'} />
@@ -680,7 +675,7 @@ const styles = themed(() => StyleSheet.create({
   tiers: { flexDirection: 'row', gap: 8 },
   tier: { flex: 1, borderWidth: 1, borderColor: colors.cardBorder, backgroundColor: colors.card2, borderRadius: 12, padding: 10, gap: 2, alignItems: 'center' },
   tierOn: { borderColor: colors.gold, backgroundColor: colors.goldTint },
-  tierName: { color: colors.text, fontWeight: '800', fontSize: 14 },
+  tierName: { color: colors.text, fontWeight: '800', fontSize: 14, textAlign: 'center' },
   tierNameOn: { color: colors.goldText },
   tierSats: { color: colors.text, fontFamily: mono, fontSize: 13 },
   tierFiat: { color: colors.muted, fontSize: 11 },
