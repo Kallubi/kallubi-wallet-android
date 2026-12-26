@@ -1,6 +1,6 @@
 # Security Policy — Kallubi Wallet
 
-**Kallubi Wallet** (Kallubi BSV Wallet) is a non-custodial Bitcoin SV (BSV) SPV wallet for Windows, Linux, macOS, and Android. Private keys and the 12-word recovery phrase stay exclusively on the user's device, encrypted locally. This document explains how to report vulnerabilities, what is in scope, and what safety rules apply.
+**Kallubi Wallet** (Kallubi BSV Wallet) is a non-custodial Bitcoin SV (BSV) light wallet for Windows, Linux, macOS, and Android. Private keys and the 12-word recovery phrase stay exclusively on the user's device, encrypted locally. This document explains how to report vulnerabilities, what is in scope, and what safety rules apply.
 
 ---
 
