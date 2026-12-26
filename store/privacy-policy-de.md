@@ -1,12 +1,12 @@
 # Datenschutzerklärung – Kallubi Wallet (Android)
 
-> ENTWURF – keine Rechtsberatung. Vor der Veröffentlichung unter einer öffentlichen URL (Google Play verlangt eine) die [PLATZHALTER] ausfüllen. Der Maintainer entscheidet, wer als Verantwortlicher genannt wird (siehe offene Punkte im NACHT-BERICHT.md).
+> Keine Rechtsberatung. Google Play verlangt diese Erklärung vor dem Upload unter einer öffentlichen URL.
 
-**Stand:** [DATUM]  ·  **App-Version:** 1.0.4  ·  **Paket:** de.kallubi.wallet
+**Stand:** 22. Dezember 2026  ·  **App-Version:** 1.0.5  ·  **Paket:** de.kallubi.wallet
 
 ## 1. Verantwortlicher
-[VOLLSTÄNDIGER NAME / FIRMA], [POSTANSCHRIFT – nach deutschem Recht nötig], [LAND]
-E-Mail: [KONTAKT-E-MAIL]
+Verantwortlicher im Sinne der DSGVO ist der Betreiber der Kallubi Wallet.
+E-Mail: Kallubi@proton.me
 
 ## 2. Kurzfassung
 - Kallubi Wallet ist eine Wallet, bei der **nur du die Schlüssel hast**. Seed-Wörter, private Schlüssel und Passwort entstehen und bleiben **nur auf deinem Handy**. Wir bekommen sie nie und können sie nicht wiederherstellen.
@@ -37,7 +37,6 @@ Die App sendet **nie** Seed-Wörter, private Schlüssel, Passwort oder Adressbuc
 
 Wenn du „im Explorer öffnen“ antippst, öffnet dein Browser die Webseite eines Block-Explorers. Dafür gilt deren eigene Datenschutzerklärung.
 
-[OPTIONAL – hier den Anbieter nennen und seine Datenschutzerklärung verlinken, wenn du ganz ausdrücklich sein willst: ANBIETER, URL]
 
 ## 5. Berechtigungen
 - **Kamera** – nur zum Scannen von QR-Codes mit Adressen. Bilder werden auf dem Gerät verarbeitet und nie gespeichert oder gesendet.
@@ -52,7 +51,7 @@ Kopierst du eine Adresse, wird sie nach 60 Sekunden aus der Zwischenablage gelö
 Die Verarbeitung nach Abschnitt 4 ist erforderlich, um die von dir gewünschten Funktionen bereitzustellen (Art. 6 Abs. 1 lit. b DSGVO); für die technische Übertragung wie die IP-Adresse gilt unser berechtigtes Interesse an einer funktionierenden App (Art. 6 Abs. 1 lit. f DSGVO). Wir nutzen die Daten nicht für Werbung oder Profilbildung und verkaufen sie nicht.
 
 ## 8. Deine Rechte
-Du hast das Recht auf Auskunft, Berichtigung, Löschung, Einschränkung, Datenübertragbarkeit und Widerspruch (Art. 15–21 DSGVO) sowie auf Beschwerde bei einer Aufsichtsbehörde. Da wir auf eigenen Servern keine personenbezogenen Daten über dich erheben oder speichern, haben wir in der Regel nichts herauszugeben oder zu löschen – die Daten auf deinem Handy liegen in deiner Hand. Kontakt: [KONTAKT-E-MAIL].
+Du hast das Recht auf Auskunft, Berichtigung, Löschung, Einschränkung, Datenübertragbarkeit und Widerspruch (Art. 15–21 DSGVO) sowie auf Beschwerde bei einer Aufsichtsbehörde. Da wir auf eigenen Servern keine personenbezogenen Daten über dich erheben oder speichern, haben wir in der Regel nichts herauszugeben oder zu löschen – die Daten auf deinem Handy liegen in deiner Hand. Kontakt: Kallubi@proton.me.
 
 ## 9. Kinder
 Die App richtet sich nicht an Kinder unter 18 Jahren.

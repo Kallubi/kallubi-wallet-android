@@ -1,6 +1,6 @@
 # Google Play listing – ENGLISH (default language)
 
-> DRAFT for review – nothing has been uploaded. Brand rules applied: English first, "Bitcoin SV (BSV) ≠ Bitcoin (BTC)", no guaranteed-recovery claims, no invented claims, no claims of an external review.
+> Prepared listing text – nothing has been uploaded to Google Play. Brand rules applied: English first, "Bitcoin SV (BSV) ≠ Bitcoin (BTC)", no guaranteed-recovery claims, no invented claims, no claims of an external review.
 
 ## App name (max 30 characters)
 ```
@@ -47,7 +47,7 @@ GOOD TO KNOW
 Kallubi – Bitcoin SV, made simple.
 ```
 
-## Release notes – version 1.0.4 (max 500 characters)
+## Release notes – version 1.0.5 (max 500 characters)
 ```
 First Google Play release of the new Kallubi Wallet design.
 • Fresh dark design with a bottom navigation
@@ -61,4 +61,6 @@ First Google Play release of the new Kallubi Wallet design.
 ## Category / tags
 - Category: Finance
 - Tags (pick in Play Console): Wallet, Cryptocurrency
-- Contact e-mail / website / privacy-policy URL: **to be provided by the maintainer** (see PLAY-CONSOLE-CHECKLIST.md)
+- Contact e-mail: Kallubi@proton.me
+- Website: https://kallubi-bsv-explorer.de
+- Privacy-policy URL: a public URL is required before upload (see ../PLAY-CONSOLE-CHECKLIST.md)

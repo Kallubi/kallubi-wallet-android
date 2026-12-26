@@ -1,12 +1,12 @@
 # Privacy Policy – Kallubi Wallet (Android)
 
-> DRAFT – not legal advice. Fill the [PLACEHOLDERS] before publishing at a public URL (Google Play requires one). The maintainer decides who is named as controller (see open items in NACHT-BERICHT.md).
+> Not legal advice. Google Play requires this policy at a public URL before upload.
 
-**Last updated:** [DATE]  ·  **App version:** 1.0.4  ·  **Package:** de.kallubi.wallet
+**Last updated:** 22 December 2026  ·  **App version:** 1.0.5  ·  **Package:** de.kallubi.wallet
 
 ## 1. Who is responsible
-[FULL NAME / COMPANY], [POSTAL ADDRESS – required by German law], [COUNTRY]
-E-mail: [CONTACT E-MAIL]
+The controller under the GDPR is the operator of Kallubi Wallet.
+E-mail: Kallubi@proton.me
 
 ## 2. The short version
 - Kallubi Wallet is **non-custodial**. Your seed words, private keys and password are created and stored **only on your phone**. We never receive them and we cannot recover them.
@@ -37,7 +37,6 @@ The app **never** sends your seed words, private keys, password or address book 
 
 When you tap "open in explorer", your browser opens a block explorer website. That website has its own privacy policy.
 
-[OPTIONAL – name the provider and link its privacy policy here, if you want to be fully explicit: PROVIDER NAME, URL]
 
 ## 5. Permissions
 - **Camera** – only to scan QR codes with addresses. Images are processed on the device and never stored or sent.
@@ -52,7 +51,7 @@ When you copy an address, it is cleared from the clipboard after 60 seconds if i
 Processing of data in section 4 is necessary to provide the functions you request (Art. 6(1)(b) GDPR) and, for technical transmission such as the IP address, our legitimate interest in a working app (Art. 6(1)(f) GDPR). We do not use the data for advertising or profiling and do not sell it.
 
 ## 8. Your rights
-You have the right to access, rectification, erasure, restriction, data portability and objection (Art. 15–21 GDPR) and to complain to a supervisory authority. Because we do not collect or store personal data about you on our own servers, we usually have nothing to give out or delete – the data on your phone is under your control. Contact: [CONTACT E-MAIL].
+You have the right to access, rectification, erasure, restriction, data portability and objection (Art. 15–21 GDPR) and to complain to a supervisory authority. Because we do not collect or store personal data about you on our own servers, we usually have nothing to give out or delete – the data on your phone is under your control. Contact: Kallubi@proton.me.
 
 ## 9. Children
 The app is not directed at children under 18.

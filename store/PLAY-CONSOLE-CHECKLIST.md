@@ -1,16 +1,16 @@
-# Play Console – Checkliste für den ersten Upload (Entwurf)
+# Play Console – Checkliste für den ersten Upload
 
-Nichts davon wurde ausgeführt. Alles braucht Entscheidung/Konto des Maintainers.
+Vorbereitung für einen möglichen Upload bei Google Play. Jeder Schritt braucht die Entscheidung und das Konto des Maintainers.
 
 ## Dateien
-- AAB (Upload): siehe `../NACHT-BERICHT.md` (Pfad + sha256). Signiert mit dem **Upload-Key** (`kallubi-secrets/android-upload/`, außerhalb des Repos). Bei „Play App Signing“ (Standard) hält Google den eigentlichen App-Signing-Key.
+- AAB (Upload): Release-Build, signiert mit dem **Upload-Key** (wird außerhalb des Repos aufbewahrt). Vor dem Upload die SHA-256-Prüfsumme des AAB notieren. Bei „Play App Signing“ (Standard) hält Google den eigentlichen App-Signing-Key.
 - Paketname: `de.kallubi.wallet` – **nach dem ersten Upload nicht mehr änderbar**. Bitte vorher bewusst bestätigen.
-- Version: `1.0.4`, versionCode `10400` (nächste Uploads: 10401, 10402, …).
+- Version: `1.0.5`, versionCode `10523` (jeder weitere Upload braucht einen höheren versionCode).
 - targetSdk 36 / compileSdk 36, minSdk 24 (Android 7.0+), Architekturen arm64-v8a, armeabi-v7a, x86, x86_64.
-- Symbol/Grafiken: `graphics/icon-512.png`, `graphics/feature-graphic-1024x500.png`, Screenshots `graphics/phone-en/` und `graphics/phone-de/` (je 5, 1080x1920).
+- Symbol/Grafiken: App-Symbol 512x512, Feature-Grafik 1024x500, Telefon-Screenshots EN und DE (je 5, 1080x1920).
 
 ## App-Inhalte (App content)
-- Datenschutzerklärung: öffentliche URL nötig (Entwurf: `privacy-policy-en.md` / `-de.md`). **Verantwortlicher + Anschrift/Impressum nötig** – Der Maintainer muss entscheiden, wie das ohne Firma gelöst wird.
+- Datenschutzerklärung: öffentliche URL nötig (Vorlage: `privacy-policy-en.md` / `privacy-policy-de.md`). Die Angaben zum Verantwortlichen müssen vor der Veröffentlichung feststehen.
 - Anzeigen: Nein.  App-Zugriff: kein Login nötig (alle Funktionen ohne Konto).
 - Zielgruppe: 18+. Inhaltsfreigabe: Fragebogen ausfüllen (siehe data-safety-answers.md).
 - Datensicherheit: `data-safety-answers.md`.

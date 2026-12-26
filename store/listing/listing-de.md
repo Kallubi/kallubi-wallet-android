@@ -1,6 +1,6 @@
 # Google-Play-Eintrag – DEUTSCH (zweite Sprache)
 
-> ENTWURF zur Prüfung – nichts wurde hochgeladen. Markenregeln: „Bitcoin SV (BSV) ≠ Bitcoin (BTC)“, keine Wiederherstellungs-Versprechen, keine erfundenen Aussagen, keine Behauptung einer externen Prüfung.
+> Vorbereiteter Eintragstext – bei Google Play wurde nichts hochgeladen. Markenregeln: „Bitcoin SV (BSV) ≠ Bitcoin (BTC)“, keine Wiederherstellungs-Versprechen, keine erfundenen Aussagen, keine Behauptung einer externen Prüfung.
 
 ## App-Name (max. 30 Zeichen)
 ```
@@ -47,7 +47,7 @@ GUT ZU WISSEN
 Kallubi – Bitcoin SV, einfach gemacht.
 ```
 
-## Versionshinweise – Version 1.0.4 (max. 500 Zeichen)
+## Versionshinweise – Version 1.0.5 (max. 500 Zeichen)
 ```
 Erste Google-Play-Version der neu gestalteten Kallubi Wallet.
 • Frisches dunkles Design mit Navigation unten

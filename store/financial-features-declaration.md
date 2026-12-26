@@ -1,6 +1,6 @@
 # Google Play – Financial features declaration (notes)
 
-> Based on Google Play Help "Provide information for the Financial features declaration" and "Cryptocurrency Exchanges and Software Wallets Policy" (updated October 2026). Checked 9 Nov 2026. Draft – nothing submitted. Not legal advice.
+> Based on Google Play Help "Provide information for the Financial features declaration" and "Cryptocurrency Exchanges and Software Wallets Policy" (updated October 2026). Checked 9 Nov 2026. Nothing has been submitted. Not legal advice.
 
 ## What to select
 Play Console → App content → **Financial features** → Trading and funds → **Cryptocurrency wallet** (tick). Do **not** tick "Cryptocurrency exchange": the store build has the swap/Tausch feature hidden; no buying, selling or exchanging of crypto happens in the app.
@@ -9,7 +9,7 @@ Play Console → App content → **Financial features** → Trading and funds �
 Google's crypto exchange / software-wallet policy states that **non-custodial wallets are outside its scope**. In the country-specific forms (shown for countries such as EU/EEA, US, UK, Japan, …) pick the additional option:
 - ☑ **"I confirm that my app is a non-custodial software wallet."**
 
-Facts that support this (all verified in the code of 1.0.4):
+Facts that support this (all verified in the code of 1.0.5):
 - Seed words and private keys are generated on the device (secure random) and stored only on the device, encrypted with the user's password (AES-256-GCM) and Android Keystore storage.
 - No Kallubi server ever receives keys, seeds or passwords. In this build the app contacts no Kallubi server at all.
 - Kallubi cannot access, move, freeze or recover user funds. No account, no KYC, no custody, no fiat on-/off-ramp, no purchase, holding or exchange service inside the app.

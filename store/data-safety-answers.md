@@ -1,6 +1,6 @@
-# Google Play – Data safety form (Antworten-Entwurf / answer draft)
+# Google Play – Data safety form (prepared answers)
 
-> Draft based on the code of build 1.0.4 / versionCode 10400 (store build: swap off, own-node broadcast off). The maintainer must re-check against the final listing before submitting. Google's form wording changes from time to time.
+> Prepared from the code of version 1.0.5 / versionCode 10523. The maintainer must re-check against the final listing before submitting. Google's form wording changes from time to time.
 
 ## Overview questions
 | Question | Answer | Why |
